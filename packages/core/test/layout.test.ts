@@ -12,6 +12,7 @@ import {
   strandOf,
   tighteningFrames,
   type KnotDocument,
+  type Point3,
   type Layout,
 } from '../src/index.ts';
 
@@ -59,8 +60,9 @@ describe('the knots of the library', () => {
         });
       }
     },
-    // a knot tied in a bight is drawn tight as a flat pair, which takes the longest
-    120_000,
+    // a knot tied in a bight is drawn tight as a flat pair, which takes long; a tie round a column, its ends
+    // drawn a thousand times, the longest
+    180_000,
   );
 });
 
@@ -97,6 +99,59 @@ describe('the bowline of the library', () => {
       return Math.abs((points.at(-1)?.[0] ?? 0) - (points[0]?.[0] ?? 0));
     };
     expect(span(tight)).toBeGreaterThan(span(dressed) + 5);
+  });
+});
+
+describe('the single column tie of the library', () => {
+  const tie = read('single-column-tie/knot.json') as KnotDocument;
+
+  it('draws only its knot tight: its turns stay round the column, its standing part is drawn down, its bight up', () => {
+    const frames = tie.geometry?.frames ?? [];
+    const [tied, tight] = [frames[0], frames.find((frame) => frame.id === 'tight')];
+    const turns = tie.parts?.find((part) => part.type === 'turn');
+    if (!tied || !tight || !turns) throw new Error('the tie has its shapes and its turns');
+    const [before, after] = [tied, tight].map((frame) => framePolylines(tie, frame).find((c) => c.id === 'rope'));
+    if (!before || !after) throw new Error('the tie has its rope');
+    // every point of the turns, short of where they begin and end, is where a point of the rope still is
+    let moved = 0;
+    before.points.forEach((point, i) => {
+      if ((before.s[i] as number) < turns.from + 3 || (before.s[i] as number) > turns.to - 3) return;
+      const nearest = Math.min(...after.points.map((other) => Math.hypot(...point.map((x, c) => x - other[c]!))));
+      moved = Math.max(moved, nearest);
+    });
+    expect(moved).toBeLessThan(0.15);
+    // the ends of the rope, its standing part, are drawn down, and its middle, the bight, up
+    const at = (curve: typeof before, s: number): Point3 =>
+      curve.points[curve.s.findIndex((each) => each >= s)] as Point3;
+    const half = (before.s.at(-1) as number) / 2;
+    expect(at(after, 0)[1]).toBeLessThan(at(before, 0)[1] - 2);
+    expect((after.points.at(-1) as Point3)[1]).toBeLessThan((before.points.at(-1) as Point3)[1] - 2);
+    expect(at(after, half)[1]).toBeGreaterThan(at(before, half)[1] + 3);
+  });
+
+  it('keeps each strand of its pair on the side of the other it was tied on, as it begins to be drawn tight', () => {
+    const frames = tie.geometry?.frames ?? [];
+    const [tied, first] = [frames[0], frames[1]];
+    if (!tied || !first) throw new Error('the tie has its shapes');
+    const [before, after] = [tied, first].map((frame) => framePolylines(tie, frame).find((c) => c.id === 'rope'));
+    if (!before || !after) throw new Error('the tie has its rope');
+    const whole = before.s.at(-1) as number;
+    // the way from a place of the first strand to its fellow on the second, beside it
+    const across = (curve: typeof before, s: number): Point3 => {
+      const from = curve.points[curve.s.findIndex((each) => each >= s)] as Point3;
+      let [least, to] = [Infinity, from];
+      curve.points.forEach((point, i) => {
+        if (Math.abs((curve.s[i] as number) - (whole - s)) > 8) return;
+        const apart = Math.hypot(...point.map((x, c) => x - from[c]!));
+        if (apart < least) [least, to] = [apart, point];
+      });
+      return [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+    };
+    // along its bight, from the turns to its knot: the pair lies as it did, and has not turned over
+    for (let s = 76; s <= 100; s += 2) {
+      const [was, now] = [across(before, s), across(after, s)];
+      expect(was[0] * now[0] + was[1] * now[1] + was[2] * now[2], `at ${s}`).toBeGreaterThan(0.4);
+    }
   });
 });
 
