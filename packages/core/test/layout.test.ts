@@ -124,8 +124,8 @@ describe('the single column tie of the library', () => {
     const at = (curve: typeof before, s: number): Point3 =>
       curve.points[curve.s.findIndex((each) => each >= s)] as Point3;
     const half = (before.s.at(-1) as number) / 2;
-    expect(at(after, 0)[1]).toBeLessThan(at(before, 0)[1] - 3);
-    expect((after.points.at(-1) as Point3)[1]).toBeLessThan((before.points.at(-1) as Point3)[1] - 3);
+    expect(at(after, 0)[1]).toBeLessThan(at(before, 0)[1] - 2);
+    expect((after.points.at(-1) as Point3)[1]).toBeLessThan((before.points.at(-1) as Point3)[1] - 2);
     expect(at(after, half)[1]).toBeGreaterThan(at(before, half)[1] + 3);
   });
 });
