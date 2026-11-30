@@ -61,8 +61,8 @@ describe('the knots of the library', () => {
       }
     },
     // a knot tied in a bight is drawn tight as a flat pair, which takes long; a tie round a column, its ends
-    // drawn a thousand times, the longest
-    180_000,
+    // drawn until its rope gives no more, the longest
+    480_000,
   );
 });
 
@@ -152,6 +152,36 @@ describe('the single column tie of the library', () => {
       const [was, now] = [across(before, s), across(after, s)];
       expect(was[0] * now[0] + was[1] * now[1] + was[2] * now[2], `at ${s}`).toBeGreaterThan(0.4);
     }
+  });
+
+  it('lays the same strand of its pair on the outside of its knot where it comes down and where its end goes up', () => {
+    const frames = tie.geometry?.frames ?? [];
+    const curves = frames.map((frame) => framePolylines(tie, frame).find((c) => c.id === 'rope'));
+    const tied = curves[0];
+    if (!tied || curves.length < 3) throw new Error('the tie has its shapes');
+    const at = (curve: typeof tied, s: number): Point3 =>
+      curve.points[curve.s.findIndex((each) => each >= s)] as Point3;
+    const half = (tied.s.at(-1) as number) / 2;
+    // as it is tied, where the bight comes down in front of its standing part: the first strand is the further
+    // from the column, a diameter to the left of the second
+    const down = tied.points.findIndex((point, i) => (tied.s[i] as number) > 95 && point[1] < -1);
+    const first = tied.points[down] as Point3;
+    const fellow = tied.points
+      .filter((point, i) => (tied.s[i] as number) > half && Math.abs(point[1] - first[1]) < 0.2 && point[2] > 0.5)
+      .sort((a, b) => Math.abs(a[0] - first[0]) - Math.abs(b[0] - first[0]))[0];
+    if (!fellow) throw new Error('the second strand comes down beside the first');
+    expect(fellow[0] - first[0]).toBeGreaterThan(0.8);
+    expect(fellow[0] - first[0]).toBeLessThan(1.2);
+    // in every shape, tied to tight, the end of the bight goes up with the first strand on that same side
+    curves.forEach((curve, k) => {
+      if (!curve) throw new Error('the tie has its rope');
+      for (const back of [6, 8, 10]) {
+        expect(
+          at(curve, half + back)[0] - at(curve, half - back)[0],
+          `shape ${k}, ${back} from the tip`,
+        ).toBeGreaterThan(0.6);
+      }
+    });
   });
 });
 
