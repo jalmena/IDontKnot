@@ -128,6 +128,31 @@ describe('the single column tie of the library', () => {
     expect((after.points.at(-1) as Point3)[1]).toBeLessThan((before.points.at(-1) as Point3)[1] - 2);
     expect(at(after, half)[1]).toBeGreaterThan(at(before, half)[1] + 3);
   });
+
+  it('keeps each strand of its pair on the side of the other it was tied on, as it begins to be drawn tight', () => {
+    const frames = tie.geometry?.frames ?? [];
+    const [tied, first] = [frames[0], frames[1]];
+    if (!tied || !first) throw new Error('the tie has its shapes');
+    const [before, after] = [tied, first].map((frame) => framePolylines(tie, frame).find((c) => c.id === 'rope'));
+    if (!before || !after) throw new Error('the tie has its rope');
+    const whole = before.s.at(-1) as number;
+    // the way from a place of the first strand to its fellow on the second, beside it
+    const across = (curve: typeof before, s: number): Point3 => {
+      const from = curve.points[curve.s.findIndex((each) => each >= s)] as Point3;
+      let [least, to] = [Infinity, from];
+      curve.points.forEach((point, i) => {
+        if (Math.abs((curve.s[i] as number) - (whole - s)) > 8) return;
+        const apart = Math.hypot(...point.map((x, c) => x - from[c]!));
+        if (apart < least) [least, to] = [apart, point];
+      });
+      return [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+    };
+    // along its bight, from the turns to its knot: the pair lies as it did, and has not turned over
+    for (let s = 76; s <= 100; s += 2) {
+      const [was, now] = [across(before, s), across(after, s)];
+      expect(was[0] * now[0] + was[1] * now[1] + was[2] * now[2], `at ${s}`).toBeGreaterThan(0.4);
+    }
+  });
 });
 
 describe('laying out a drawing', () => {

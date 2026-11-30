@@ -373,7 +373,7 @@ function drawnTight(
   // how far the pair is turned in its bends, as a part of the whole: not at all until the knot is tight
   let sides: readonly Point3[] = [];
   let dress = 0;
-  const faces = given ?? facing(rods, d);
+  const faces = given ?? ((): Point3 => TOWARDS_THE_EYE);
   // and, for a pair that lies on a thing, how much of each of its bends is in its own plane, one strand inside the
   // other, as a part of the whole: none where it bends out of its plane, both strands bending alike
   let inPlane: number[] = [];
@@ -1292,48 +1292,8 @@ function asTied(line: readonly Point3[], sides: readonly Point3[], d: number): F
  */
 const IN_THE_FACE = 0.45;
 
-/**
- * Up to how far from the side of a thing a pair lies wholly on it, and from how far it lies in the drawing, in
- * diameters: far enough to lie flat on turns of the same rope round the thing, as a bight passed over them does.
- */
-const ON_THE_THING = 3.2;
-const OFF_THE_THING = 4.7;
 /** Along how much of a pair, either way, in diameters, the face it lies on is eased. */
 const FACE_EASE = 2;
-
-/**
- * What a pair lies on, as the way out of it, at a point: the side of a straight thing it is tied round, where it is
- * near it, and the drawing, towards the eye, where it is far from it; and in between, turned gently from the one to
- * the other.
- */
-function facing(rods: readonly Rod[], d: number, far: Faces = () => TOWARDS_THE_EYE): Faces {
-  if (rods.length === 0) return () => TOWARDS_THE_EYE;
-  return (point, along) => {
-    let [nearest, out]: [number, Point3] = [Infinity, TOWARDS_THE_EYE];
-    for (const rod of rods) {
-      const axis = sub(rod.to, rod.from);
-      const t = Math.min(Math.max(dotOf(sub(point, rod.from), axis) / (dotOf(axis, axis) || 1), 0), 1);
-      const away = sub(point, mix(rod.from, rod.to, t));
-      const far = size(away);
-      if (far > 1e-9 && far - rod.radius < nearest)
-        [nearest, out] = [far - rod.radius, [away[0] / far, away[1] / far, away[2] / far]];
-    }
-    const x = Math.min(Math.max((OFF_THE_THING * d - nearest) / ((OFF_THE_THING - ON_THE_THING) * d), 0), 1);
-    const on = x * x * (3 - 2 * x);
-    const off = far(point, along);
-    if (on === 0) return off;
-    // turned from the one to the other the short way: what it lies on has two sides
-    const sign = dotOf(off, out) < 0 && off !== TOWARDS_THE_EYE ? -1 : 1;
-    const way: Point3 = [
-      on * out[0] + (1 - on) * sign * off[0],
-      on * out[1] + (1 - on) * sign * off[1],
-      on * out[2] + (1 - on) * sign * off[2],
-    ];
-    const l = size(way);
-    // behind the thing, half way out, the two cancel: there it lies on the thing
-    return l < 0.3 ? out : [way[0] / l, way[1] / l, way[2] / l];
-  };
-}
 
 /** The curve drawn through the particles of a shape, as a frame is drawn: its points, and how far along it each is. */
 function drawnOf(q: readonly Point3[], h: number): [readonly Point3[], readonly number[]] {
@@ -1472,8 +1432,8 @@ function tightenInBight(
   // as a rope of its own: nothing held or paired; tied round what the rope is tied round, and still where its
   // first strand is, measured along the middle line
   const rods = options.around ?? [];
-  // round a thing, the pair lies on it where it is near it; and away from it as it was tied there: in the drawing,
-  // or level, or round its own standing part
+  // round a thing, the pair lies at each place as it was tied there: flat on the thing and on the turns round it,
+  // level, round its own standing part, or in the drawing
   const tiedSides = middle.map((_, i): Point3 => {
     const t = from(middle[Math.min(i + 1, m - 1)] as Point3, middle[Math.max(i - 1, 0)] as Point3);
     const across = sub(p[i] as Particle, p[fellows[i] as number] as Particle);
@@ -1482,7 +1442,7 @@ function tightenInBight(
     const l = size(square) || 1;
     return [square[0] / l, square[1] / l, square[2] / l];
   });
-  const faces = rods.length > 0 ? facing(rods, d, asTied(middle, tiedSides, d)) : facing(rods, d);
+  const faces: Faces = rods.length > 0 ? asTied(middle, tiedSides, d) : () => TOWARDS_THE_EYE;
   const onMiddle = (coordinate: number): number =>
     along[Math.min(Math.max(Math.round(coordinate / h), 0), m - 1)] as number;
   const plain: TightenOptions = {
