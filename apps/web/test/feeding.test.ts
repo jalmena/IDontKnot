@@ -59,10 +59,10 @@ it('led by the bight, has the rope come in from both ends at once, the bight tur
   const [rope] = framePolylines(tie, tie.geometry?.frames[0] as Frame);
   if (!rope) throw new Error('the single column tie has a rope');
   const whole = tie.components[0]?.length ?? 0;
-  for (const position of [20, 60, 100]) {
+  for (const position of [20, 60, 100, 115]) {
     const fedIn = fedByBight(rope, position, whole);
-    // nothing of the rope is missing, and nothing is stretched: the bight takes a little more than it gives
-    expect(run(fedIn.points)).toBeGreaterThan(whole - 0.2);
+    // nothing of the rope is missing, and nothing is stretched, even where one stretch is ahead of the other
+    expect(run(fedIn.points)).toBeGreaterThan(whole - 0.05);
     expect(run(fedIn.points)).toBeLessThan(whole + 0.05);
     expect(fedIn.s.at(-1)).toBeCloseTo(run(fedIn.points), 6);
     // each stretch has come as far as the bight has: the two points of the way there are on the rope

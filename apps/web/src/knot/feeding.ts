@@ -86,12 +86,16 @@ function byBight(way: FrameCurve, position: number, length: number, behind: bool
     ]);
   }
   const laid: Point3[] = [...there, ...bight, ...back];
-  // what has not come in yet: as long, from each end, as the bight is short of the middle, less what the bight
-  // turned round ahead takes
+  // what has not come in yet: as long, from each end, as the bight is short of the middle, less half of what
+  // the bight turned round ahead takes, as it is drawn: no rope is lost where one stretch is ahead of the other
+  const round = [lead, ...bight, turn];
+  const taken = round
+    .slice(1)
+    .reduce((sum, point, i) => sum + Math.hypot(...point.map((x, c) => x - (round[i] as Point3)[c]!)), 0);
   // as far apart as the points of the way are: a curve drawn through points goes astray where they are not
   const next = way.points[1] as Point3;
   const step = Math.hypot(next[0] - start[0], next[1] - start[1], next[2] - start[2]) || 0.5;
-  const rest = behind ? Math.max(half - at - (Math.PI * apart) / 2, 0) : 0;
+  const rest = behind ? Math.max(half - at - taken / 2, 0) : 0;
   const straight = (from: Point3, away: Point3): Point3[] => {
     const count = Math.max(Math.round(rest / step), rest > 1e-6 ? 1 : 0);
     return Array.from({ length: count }, (_, k): Point3 => {

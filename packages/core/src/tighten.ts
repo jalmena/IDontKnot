@@ -143,6 +143,12 @@ const SPANS = [1, 2, 4];
 const NEAREST = 0.9;
 /** How much tighter than its thickness, as it is pressed, a strand of a pair may bend: a little less than a frame lets it. */
 const PRESSED_BEND = 0.02;
+/** How much a line is eased where a strand of its pair is pinched, over how many particles either way, and how often. */
+/** The least part of a bend of a pair that is taken to be in its plane. */
+const OUT_OF_PLANE = 0.15;
+const MEND = 0.35;
+const MEND_REACH = 4;
+const MENDS = 12;
 const SHARPEST = 0.48;
 /** How stiff the rope is, and how many times its ends are drawn at most, unless it is said otherwise. */
 const STIFFNESS = 0.02;
@@ -367,9 +373,28 @@ function drawnTight(
   let sides: readonly Point3[] = [];
   let dress = 0;
   const faces = facing(rods, d);
+  // and, for a pair that lies on a thing, how much of each of its bends is in its own plane, one strand inside the
+  // other, as a part of the whole: none where it bends out of its plane, both strands bending alike
+  let inPlane: number[] = [];
+  const lies = ribbon > 0 && rods.length > 0;
   const lay = (q: Particle[]): void => {
     if (ribbon > 0) sides = pairSides(q, d, h, dress, faces, sides);
+    if (!lies) return;
+    const raw = q.map((point, i) => {
+      const [a, b] = [q[Math.max(i - 2, 0)] as Particle, q[Math.min(i + 2, n)] as Particle];
+      const bent: Particle = [a[0] + b[0] - 2 * point[0], a[1] + b[1] - 2 * point[1], a[2] + b[2] - 2 * point[2]];
+      const l = size(bent);
+      return l < 1e-9 ? 0 : Math.abs(dotOf(bent, sides[i] as Point3)) / l;
+    });
+    // eased along the line, and never less than a part: a bend is not all out of its plane to a particle
+    inPlane = raw.map((_, i) => {
+      const near = raw.slice(Math.max(i - 2, 0), i + 3);
+      return Math.min(Math.max(...near) + OUT_OF_PLANE, 1);
+    });
   };
+  // how tightly the line may bend at a particle: as a rope of its width; or, a pair lying on a thing, as its inner
+  // strand may
+  const widthAt = (i: number): number => (lies ? d + 2 * ribbon * (inPlane[i] ?? 1) : wide);
   /**
    * The way from one particle of the line to another where they are nearest: from the one to the other for a
    * rope, and for a pair from a strand of the one to the nearest strand of the other.
@@ -581,7 +606,10 @@ function drawnTight(
       else for (let i = n - 1; i >= 0; i--) apart(q, i, i + 1, h, true);
       // it does not bend tighter than it can
       SPANS.forEach((m, which) => {
-        for (let i = m; i + m <= n; i++) apart(q, i - m, i + m, least[which] as number, false);
+        for (let i = m; i + m <= n; i++) {
+          const across = lies ? held * widthAt(i) : 0;
+          apart(q, i - m, i + m, lies ? 2 * across * Math.sin((m * h) / across) : (least[which] as number), false);
+        }
       });
       // and, last of all, it does not pass through itself, nor into what it is tied round
       for (let again = 0; again < 3; again++) for (const [i, j] of pairs) bear(q, i, j, (nearest + SPARE) * d);
@@ -708,8 +736,23 @@ function drawnTight(
     return out;
   };
 
+  // where a strand of a pair was last found to bend too tightly: the particle of its middle line, or none
+  let strained = -1;
+  /** A line eased a little round one of its particles, as a hand eases a pair where a strand of it is pinched. */
+  const mend = (q: Particle[], at: number): void => {
+    const [lo, hi] = [Math.max(at - MEND_REACH, 1), Math.min(at + MEND_REACH, n - 1)];
+    const was = q.map((point): Particle => [...point]);
+    for (let i = lo; i <= hi; i++) {
+      if (!free(i)) continue;
+      const [before, here, after] = [was[i - 1] as Particle, was[i] as Particle, was[i + 1] as Particle];
+      q[i] = [0, 1, 2].map(
+        (c) => (here[c] as number) + MEND * (((before[c] as number) + (after[c] as number)) / 2 - (here[c] as number)),
+      ) as unknown as Particle;
+    }
+  };
   /** Whether a shape keeps the rules: measured on the curve drawn through its particles, as a frame is checked. */
   const sound = (q: Particle[]): boolean => {
+    strained = -1;
     lay(q);
     for (let i = 0; i <= n; i++) {
       for (let j = i + neighbours; j <= n; j++) {
@@ -723,7 +766,8 @@ function drawnTight(
       false,
     ).points;
     for (let i = 1; i < fine.length - 1; i++) {
-      if (bend(fine[i - 1] as Point3, fine[i] as Point3, fine[i + 1] as Point3) < sharpest * wide) return false;
+      const limit = lies ? sharpest * widthAt(Math.round((i / (fine.length - 1)) * n)) : sharpest * wide;
+      if (bend(fine[i - 1] as Point3, fine[i] as Point3, fine[i + 1] as Point3) < limit) return false;
     }
     // and each strand of a pair, as it is laid along it, turned as it goes round what it lies on, bends no
     // tighter than the rope may, as it is pressed where it bears on itself
@@ -734,8 +778,10 @@ function drawnTight(
           if (
             bend(drawn[i - 1] as Point3, drawn[i] as Point3, drawn[i + 1] as Point3) <
             radius * (nearest - PRESSED_BEND)
-          )
+          ) {
+            strained = Math.round((i / (drawn.length - 1)) * n);
             return false;
+          }
         }
       }
     }
@@ -827,7 +873,9 @@ function drawnTight(
       relax(q, 6);
       q = straightened(spaced(q, middle));
       kept = sound(q);
-    } while (!kept && ++tries < 6);
+      // a strand that is pinched is eased, and the knot settles again
+      if (!kept && strained >= 0) mend(q, strained);
+    } while (!kept && ++tries < (strained >= 0 ? MENDS : 6));
     if (!kept) {
       pull /= 2;
       continue;
@@ -878,7 +926,8 @@ function drawnTight(
         relax(q, 30);
         q = straightened(spaced(q, middle));
         kept = sound(q);
-      } while (!kept && ++tries < 8);
+        if (!kept && strained >= 0) mend(q, strained);
+      } while (!kept && ++tries < (strained >= 0 ? MENDS : 8));
       if (!kept) {
         pace /= 2;
         continue;
@@ -1177,9 +1226,12 @@ const TOWARDS_THE_EYE: Point3 = [0, 0, 1];
  */
 const IN_THE_FACE = 0.45;
 
-/** Up to how far from the side of a thing a pair lies wholly on it, and from how far it lies in the drawing, in diameters. */
-const ON_THE_THING = 1;
-const OFF_THE_THING = 2;
+/**
+ * Up to how far from the side of a thing a pair lies wholly on it, and from how far it lies in the drawing, in
+ * diameters: far enough to lie flat on turns of the same rope round the thing, as a bight passed over them does.
+ */
+const ON_THE_THING = 3.2;
+const OFF_THE_THING = 4.7;
 /** Along how much of a pair, either way, in diameters, the face it lies on is eased. */
 const FACE_EASE = 2;
 
