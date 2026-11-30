@@ -287,27 +287,35 @@ export function buildLaid(
   const normals = new Float32Array(strands * perStrand * 3);
   const uvs = new Float32Array(strands * perStrand * 2);
   const indices = new Uint32Array(strands * (rows - 1) * sides * 6);
+  // round each strand, the same turns at every row: worked out once
+  const cosines = Float64Array.from({ length: columns }, (_, column) => Math.cos(LAID_ARC * (column / sides - 0.5)));
+  const sines = Float64Array.from({ length: columns }, (_, column) => Math.sin(LAID_ARC * (column / sides - 0.5)));
   let at = 0;
   for (let strand = 0; strand < strands; strand++) {
+    // the middle of the strand at every row, and at one before the first and one after the last
+    const centres = Array.from({ length: rows + 2 }, (_, k) => centre(strand, k - 1));
     for (let row = 0; row < rows; row++) {
-      const here = centre(strand, row);
-      const tangent = unit(sub(centre(strand, row + 1), centre(strand, row - 1)));
+      const here = centres[row + 1] as Vec;
+      const tangent = unit(sub(centres[row + 2] as Vec, centres[row] as Vec));
       const away = sub(here, points[row % n]!);
       const outward = unit(axpy(away, -dot(away, tangent), tangent));
       const side = cross(tangent, outward);
       const u = repeats * (travelled(row) / length);
+      const first = strand * perStrand + row * columns;
       for (let column = 0; column < columns; column++) {
-        const angle = LAID_ARC * (column / sides - 0.5);
-        const [ca, sa] = [Math.cos(angle), Math.sin(angle)];
-        const normal: Vec = [
-          ca * outward[0] + sa * side[0],
-          ca * outward[1] + sa * side[1],
-          ca * outward[2] + sa * side[2],
-        ];
-        const vertex = strand * perStrand + row * columns + column;
-        positions.set(axpy(here, size, normal), vertex * 3);
-        normals.set(normal, vertex * 3);
-        uvs.set([u, column / sides], vertex * 2);
+        const [ca, sa] = [cosines[column] as number, sines[column] as number];
+        const nx = ca * outward[0] + sa * side[0];
+        const ny = ca * outward[1] + sa * side[1];
+        const nz = ca * outward[2] + sa * side[2];
+        const v = (first + column) * 3;
+        positions[v] = here[0] + size * nx;
+        positions[v + 1] = here[1] + size * ny;
+        positions[v + 2] = here[2] + size * nz;
+        normals[v] = nx;
+        normals[v + 1] = ny;
+        normals[v + 2] = nz;
+        uvs[(first + column) * 2] = u;
+        uvs[(first + column) * 2 + 1] = column / sides;
       }
     }
   }
@@ -320,7 +328,13 @@ export function buildLaid(
         const b = a + 1;
         const c = a + columns;
         const d = c + 1;
-        indices.set([a, b, c, b, d, c], at); // anticlockwise seen from outside, so the outside is the front
+        // anticlockwise seen from outside, so the outside is the front
+        indices[at] = a;
+        indices[at + 1] = b;
+        indices[at + 2] = c;
+        indices[at + 3] = b;
+        indices[at + 4] = d;
+        indices[at + 5] = c;
         at += 6;
       }
     }

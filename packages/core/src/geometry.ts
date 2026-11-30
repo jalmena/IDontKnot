@@ -51,6 +51,61 @@ interface Found {
 }
 
 /**
+ * For each segment, the later segments whose boxes in the drawing come near its own, in order: every pair that
+ * could cross or lie on the same line is among them.
+ */
+function neighbours(segments: readonly Segment[]): (i: number) => number[] {
+  const count = segments.length;
+  let [minX, minY, maxX, maxY, long] = [Infinity, Infinity, -Infinity, -Infinity, 0];
+  for (const { a, b } of segments) {
+    [minX, minY] = [Math.min(minX, a[0], b[0]), Math.min(minY, a[1], b[1])];
+    [maxX, maxY] = [Math.max(maxX, a[0], b[0]), Math.max(maxY, a[1], b[1])];
+    long += Math.hypot(b[0] - a[0], b[1] - a[1]);
+  }
+  // squares a few segments wide, and no more of them than there are segments to put in them
+  const side = Math.max((2 * long) / (count || 1), Math.max(maxX - minX, maxY - minY) / 512, 1e-9);
+  const [columns, rows] = [Math.floor((maxX - minX) / side) + 1, Math.floor((maxY - minY) / side) + 1];
+  if (count < 64 || !Number.isFinite(columns * rows)) {
+    return (i) => Array.from({ length: count - i - 1 }, (_, k) => i + 1 + k);
+  }
+  // a little more than its box, so that segments that only touch, or lie along a line of the grid, are still found
+  const margin = side * 1e-6 + 1e-12;
+  const span = ({ a, b }: Segment): [number, number, number, number] => [
+    Math.max(Math.floor((Math.min(a[0], b[0]) - margin - minX) / side), 0),
+    Math.min(Math.floor((Math.max(a[0], b[0]) + margin - minX) / side), columns - 1),
+    Math.max(Math.floor((Math.min(a[1], b[1]) - margin - minY) / side), 0),
+    Math.min(Math.floor((Math.max(a[1], b[1]) + margin - minY) / side), rows - 1),
+  ];
+  const squares = new Map<number, number[]>();
+  segments.forEach((segment, i) => {
+    const [x0, x1, y0, y1] = span(segment);
+    for (let x = x0; x <= x1; x++) {
+      for (let y = y0; y <= y1; y++) {
+        const key = y * columns + x;
+        const held = squares.get(key);
+        if (held) held.push(i);
+        else squares.set(key, [i]);
+      }
+    }
+  });
+  const seen = new Int32Array(count).fill(-1);
+  return (i) => {
+    const [x0, x1, y0, y1] = span(segments[i] as Segment);
+    const later: number[] = [];
+    for (let x = x0; x <= x1; x++) {
+      for (let y = y0; y <= y1; y++) {
+        for (const j of squares.get(y * columns + x) ?? []) {
+          if (j <= i || seen[j] === i) continue;
+          seen[j] = i;
+          later.push(j);
+        }
+      }
+    }
+    return later.sort((p, q) => p - q);
+  };
+}
+
+/**
  * The diagram of the curves as seen from +z. `minDepthGap` is the smallest difference in z at a crossing
  * for which over and under are still considered distinct.
  */
@@ -68,10 +123,14 @@ export function diagramFromGeometry(curves: readonly Polyline[], options: { minD
     }
   });
 
+  // Only segments that lie over the same part of the drawing can cross: each is put in the squares of a grid its
+  // box touches, and is tried against those that share a square with it, in the order they come along the
+  // curves, so that the crossings are found, and numbered, as if every pair had been tried.
+  const near = neighbours(segments);
   const found: Found[] = [];
   for (let i = 0; i < segments.length; i++) {
     const s = segments[i] as Segment;
-    for (let j = i + 1; j < segments.length; j++) {
+    for (const j of near(i)) {
       const t = segments[j] as Segment;
       if (s.curve === t.curve) {
         const count = segmentCount[s.curve] as number;

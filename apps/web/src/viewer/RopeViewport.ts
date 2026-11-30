@@ -114,6 +114,9 @@ const DIMMED = 0.26;
  */
 const OPTICAL_LIFT = 0.03;
 const MAX_ROWS = 2400;
+/** How many times coarser the rows of a rope are while it moves; and how many materials are kept at most. */
+const MOVING_ROWS = 2;
+const MOST_SKINS = 48;
 const MAX_FIBRES = 12000;
 /** Where the key light stands, seen from the ropes: to one side and above, or almost straight above. */
 export const LIGHT_FROM_THE_SIDE: Point3 = [-5, 7, 4.5];
@@ -225,6 +228,7 @@ export class RopeViewport {
   private readonly observer: ResizeObserver;
   private readonly host: HTMLElement;
   private readonly detail: Detail;
+  private readonly skins = new Map<string, Material>();
 
   constructor(host: HTMLElement, detail: Detail = 'full') {
     this.host = host;
@@ -259,8 +263,12 @@ export class RopeViewport {
     this.resize();
   }
 
-  /** Replaces what is drawn with these ropes. */
-  setRopes(specs: readonly RopeSpec[]): void {
+  /**
+   * Replaces what is drawn with these ropes. While they are `moving`, as a knot that is being drawn tight is, and
+   * are given again many times a second, they are drawn more lightly: with fewer rows and sides, and without their
+   * loose fibres, which no eye follows on a rope that moves. Given once more at rest, they are drawn in full.
+   */
+  setRopes(specs: readonly RopeSpec[], moving = false): void {
     this.specs = specs;
     // how many there are, so that a test can tell
     this.host.dataset['ropes'] = String(specs.length);
@@ -268,7 +276,7 @@ export class RopeViewport {
     this.bare = false;
     specs.forEach((spec, place) => {
       if (this.detail === 'plain') this.drawPlain(spec, place);
-      else this.drawFull(spec, place);
+      else this.drawFull(spec, place, moving);
     });
     if (this.detail === 'full') this.aimShadows(specs);
     this.shade();
@@ -450,6 +458,8 @@ export class RopeViewport {
     this.controls.removeEventListener('start', this.touched);
     this.controls.dispose();
     this.clear();
+    for (const material of this.skins.values()) material.dispose();
+    this.skins.clear();
     this.dropThings();
     this.edge.dispose();
     this.loose.dispose();
@@ -572,7 +582,10 @@ export class RopeViewport {
       return new Color().setRGB(r, g, b, SRGBColorSpace).multiplyScalar(look.brightness);
     };
     const solid = (color: Color, roughness: number, clearcoat = 0): Material =>
-      new MeshPhysicalMaterial({ color, roughness, metalness: 0, clearcoat, vertexColors: true });
+      this.kept(
+        `end|${color.getHexString()}|${roughness}|${clearcoat}`,
+        () => new MeshPhysicalMaterial({ color, roughness, metalness: 0, clearcoat, vertexColors: true }),
+      );
 
     for (const facing of [-1, 1] as const) {
       const along = facing === 1 ? 1 : 0;
@@ -654,10 +667,16 @@ export class RopeViewport {
     this.ropes.add(edge);
   }
 
-  private drawFull({ points, closed, radius, material, index }: RopeSpec, place: number): void {
+  private drawFull({ points, closed, radius, material, index }: RopeSpec, place: number, moving = false): void {
     const look = ROPE_MATERIALS[material];
-    // enough rows for the strands to turn smoothly, without letting a long rope grow without limit
-    const fine = resample(points, closed, Math.max(radius * 0.22, curveLength(points, closed) / MAX_ROWS));
+    // enough rows for the strands to turn smoothly, without letting a long rope grow without limit; half as many
+    // while it moves
+    const coarser = moving ? MOVING_ROWS : 1;
+    const fine = resample(
+      points,
+      closed,
+      Math.max(radius * 0.22 * coarser, (curveLength(points, closed) * coarser) / MAX_ROWS),
+    );
     const colour = ropeColour(material, index);
     const maps = this.textures.mapsFor(material, index);
     if (!maps && look.construction !== 'smooth') this.bare = true;
@@ -665,30 +684,34 @@ export class RopeViewport {
     const surface =
       look.construction === 'laid'
         ? buildLaid(fine, closed, radius, {
-            sides: 12,
+            sides: moving ? 8 : 12,
             layLength: look.lay * radius,
             textureLength: look.repeat * radius,
           })
         : buildTube(fine, closed, radius, {
-            sides: 40,
+            sides: moving ? 24 : 40,
             textureLength: (look.construction === 'braided' ? look.repeat : 6) * radius,
           });
-    const skin = new MeshPhysicalMaterial({
-      color: maps ? 0xffffff : colour,
-      map: maps?.map ?? null,
-      normalMap: maps?.normalMap ?? null,
-      roughnessMap: maps?.detailMap ?? null,
-      aoMap: maps?.detailMap ?? null,
-      roughness: look.construction === 'smooth' ? look.roughness : 1,
-      metalness: 0,
-      specularIntensity: look.construction === 'smooth' ? 1 : look.gloss,
-      sheen: look.sheen,
-      sheenRoughness: 0.6,
-      sheenColor: new Color(...toned(rgbOf(colour), 0.25).map((c) => c / 255)),
-      vertexColors: true,
+    // the same skin for the same rope, as long as its images are the same: made once, not for every picture
+    const skin = this.kept(`skin|${material}|${index}|${maps?.map.id ?? 'bare'}`, () => {
+      const made = new MeshPhysicalMaterial({
+        color: maps ? 0xffffff : colour,
+        map: maps?.map ?? null,
+        normalMap: maps?.normalMap ?? null,
+        roughnessMap: maps?.detailMap ?? null,
+        aoMap: maps?.detailMap ?? null,
+        roughness: look.construction === 'smooth' ? look.roughness : 1,
+        metalness: 0,
+        specularIntensity: look.construction === 'smooth' ? 1 : look.gloss,
+        sheen: look.sheen,
+        sheenRoughness: 0.6,
+        sheenColor: new Color(...toned(rgbOf(colour), 0.25).map((c) => c / 255)),
+        vertexColors: true,
+      });
+      made.normalScale.set(look.relief, look.relief);
+      made.color.multiplyScalar(look.brightness);
+      return made;
     });
-    skin.normalScale.set(look.relief, look.relief);
-    skin.color.multiplyScalar(look.brightness);
     const along = alongOf(surface);
     const rows = closed ? undefined : rowsOf(surface, along);
     const rope = this.add(place, geometryOf(surface, maps !== null), skin, along, rows);
@@ -696,7 +719,7 @@ export class RopeViewport {
     rope.receiveShadow = true;
     if (!closed) this.dressEnds(place, fine, radius, material, index);
 
-    if (look.fuzz) {
+    if (look.fuzz && !moving) {
       // a long rope has thinner fuzz rather than ever more fibres
       const density = Math.min(look.fuzz.density, (MAX_FIBRES * radius) / curveLength(fine, closed));
       const fuzz = buildFuzz(fine, closed, radius, { ...look.fuzz, density, seed: 19 + index });
@@ -775,12 +798,36 @@ export class RopeViewport {
   }
 
   private clear(): void {
+    const kept = new Set(this.skins.values());
     for (const child of [...this.ropes.children]) {
       const drawn = child as Mesh<BufferGeometry, Material>;
       drawn.geometry.dispose();
-      if (drawn.material !== this.edge && drawn.material !== this.loose) drawn.material.dispose();
+      if (drawn.material !== this.edge && drawn.material !== this.loose && !kept.has(drawn.material))
+        drawn.material.dispose();
       this.ropes.remove(drawn);
     }
+  }
+
+  /**
+   * A material that is made once and kept: a rope given again and again, as one that is being drawn tight is, is
+   * the same rope, and a material made anew for every picture has its program made anew by the graphics card.
+   */
+  private kept(key: string, make: () => Material): Material {
+    let material = this.skins.get(key);
+    if (!material) {
+      // the skins of ropes that are no longer drawn are let go, so that they do not gather
+      if (this.skins.size >= MOST_SKINS) {
+        const drawn = new Set((this.ropes.children as Mesh<BufferGeometry, Material>[]).map((each) => each.material));
+        for (const [name, old] of this.skins) {
+          if (drawn.has(old)) continue;
+          old.dispose();
+          this.skins.delete(name);
+        }
+      }
+      material = make();
+      this.skins.set(key, material);
+    }
+    return material;
   }
 
   private readonly resize = (): void => {

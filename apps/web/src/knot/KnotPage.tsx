@@ -418,6 +418,7 @@ export function KnotPage({ knot }: Props) {
       <div className="lab__stage">
         <RopeView
           ropes={ropes}
+          moving={tightening !== null && amount > 0 && amount < 1}
           label={t(tied ? 'knot.view' : 'knot.tying.view', { name: title })}
           title={<h1 id="knot-title">{title}</h1>}
           corner={<RopeSelect value={material} onChange={setMaterial} />}

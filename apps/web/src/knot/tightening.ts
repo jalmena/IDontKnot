@@ -306,6 +306,8 @@ export function shapeAt(tightening: Tightening, amount: number): Point3[] {
  * a shape, where the rope is pressed thinner where it bears on itself, and a little more.
  */
 const NEAREST = 0.86;
+/** How many boxes at most are kept in a row of numbers, to look for the places of a rope that are near each other. */
+const MOST_BOXES = 2_000_000;
 
 /**
  * Keeps the rope from passing through itself between two shapes: each shape keeps the rope out of itself,
@@ -320,27 +322,66 @@ function keptApart(points: Point3[], a: readonly Point3[], b: readonly Point3[],
   const step = Math.hypot(...[0, 1, 2].map((c) => (points[1] as Point3)[c]! - (points[0] as Point3)[c]!)) || d;
   // nearer than this along the rope, two places are neighbours, and may be as near as they like
   const neighbours = Math.ceil((0.95 * Math.PI * d) / step);
-  const key = (point: Point3): string =>
-    `${Math.floor(point[0] / least)},${Math.floor(point[1] / least)},${Math.floor(point[2] / least)}`;
   for (let pass = 0; pass < 6; pass++) {
-    const cells = new Map<string, number[]>();
-    points.forEach((point, i) => {
-      const k = key(point);
-      const cell = cells.get(k);
-      if (cell) cell.push(i);
-      else cells.set(k, [i]);
-    });
+    // the boxes the points are in, each as wide as two places may be near: numbered, so that a box and those
+    // round it are found without writing their names
+    let [x0, y0, z0, x1, y1, z1] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    const boxes = new Int32Array(3 * n);
+    for (let i = 0; i < n; i++) {
+      const point = points[i] as Point3;
+      const [x, y, z] = [Math.floor(point[0] / least), Math.floor(point[1] / least), Math.floor(point[2] / least)];
+      boxes[3 * i] = x;
+      boxes[3 * i + 1] = y;
+      boxes[3 * i + 2] = z;
+      if (x < x0) x0 = x;
+      if (y < y0) y0 = y;
+      if (z < z0) z0 = z;
+      if (x > x1) x1 = x;
+      if (y > y1) y1 = y;
+      if (z > z1) z1 = z;
+    }
+    // one more box all round, so that the boxes beside the outermost have numbers of their own
+    const [wide, high, deep] = [x1 - x0 + 3, y1 - y0 + 3, z1 - z0 + 3];
+    // the points of each box, from the first along the rope: each box says its first, each point the next in its box
+    const many = wide * high * deep > MOST_BOXES;
+    const first: Int32Array | Map<number, number> = many ? new Map() : new Int32Array(wide * high * deep).fill(-1);
+    const next = new Int32Array(n);
+    for (let i = n - 1; i >= 0; i--) {
+      const k =
+        (((boxes[3 * i + 2] as number) - z0 + 1) * high + ((boxes[3 * i + 1] as number) - y0 + 1)) * wide +
+        ((boxes[3 * i] as number) - x0 + 1);
+      if (first instanceof Map) {
+        next[i] = first.get(k) ?? -1;
+        first.set(k, i);
+      } else {
+        next[i] = first[k] as number;
+        first[k] = i;
+      }
+    }
     let moved = false;
     for (let i = 0; i < n; i++) {
       const home = points[i] as Point3;
       const [cx, cy, cz] = [Math.floor(home[0] / least), Math.floor(home[1] / least), Math.floor(home[2] / least)];
       for (let dx = -1; dx <= 1; dx++) {
+        const x = cx + dx;
+        if (x < x0 - 1 || x > x1 + 1) continue; // a point pushed out of every box of this pass has no neighbours
         for (let dy = -1; dy <= 1; dy++) {
+          const y = cy + dy;
+          if (y < y0 - 1 || y > y1 + 1) continue;
           for (let dz = -1; dz <= 1; dz++) {
-            for (const j of cells.get(`${cx + dx},${cy + dy},${cz + dz}`) ?? []) {
+            const z = cz + dz;
+            if (z < z0 - 1 || z > z1 + 1) continue;
+            const k = ((z - z0 + 1) * high + (y - y0 + 1)) * wide + (x - x0 + 1);
+            for (
+              let j = first instanceof Map ? (first.get(k) ?? -1) : (first[k] as number);
+              j >= 0;
+              j = next[j] as number
+            ) {
               if (j < i + neighbours) continue;
               const [p, q] = [points[i] as Point3, points[j] as Point3];
               const now = [q[0] - p[0], q[1] - p[1], q[2] - p[2]] as const;
+              // plainly too far, told without a root; and then exactly
+              if (now[0] * now[0] + now[1] * now[1] + now[2] * now[2] > least * least * 1.000001) continue;
               if (Math.hypot(...now) >= least) continue;
               // the way they lie apart in the shapes either side
               const [ai, aj, bi, bj] = [a[i], a[j], b[i], b[j]] as Point3[];
