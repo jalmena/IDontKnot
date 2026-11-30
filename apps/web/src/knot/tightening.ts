@@ -308,6 +308,11 @@ export function shapeAt(tightening: Tightening, amount: number): Point3[] {
 const NEAREST = 0.86;
 /** How many boxes at most are kept in a row of numbers, to look for the places of a rope that are near each other. */
 const MOST_BOXES = 2_000_000;
+/**
+ * How many times at most the places that come too near are moved apart: moving two apart may bring one of them
+ * too near a third, as where a strand lies between two others, and it is gone over again until none is.
+ */
+const MOST_PASSES = 12;
 
 /**
  * Keeps the rope from passing through itself between two shapes: each shape keeps the rope out of itself,
@@ -322,7 +327,7 @@ function keptApart(points: Point3[], a: readonly Point3[], b: readonly Point3[],
   const step = Math.hypot(...[0, 1, 2].map((c) => (points[1] as Point3)[c]! - (points[0] as Point3)[c]!)) || d;
   // nearer than this along the rope, two places are neighbours, and may be as near as they like
   const neighbours = Math.ceil((0.95 * Math.PI * d) / step);
-  for (let pass = 0; pass < 6; pass++) {
+  for (let pass = 0; pass < MOST_PASSES; pass++) {
     // the boxes the points are in, each as wide as two places may be near: numbered, so that a box and those
     // round it are found without writing their names
     let [x0, y0, z0, x1, y1, z1] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];

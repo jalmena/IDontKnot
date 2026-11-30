@@ -739,13 +739,13 @@
     "held": [124.1, 126.7],
     "still": [[16.6, 71.3]],
     "dressed": false,
-    "keep": 6,
+    "keep": 3,
     "towards": {
       "start": [0, -1, 0],
       "end": [0, 1, 0]
     },
     "closings": 20,
-    "draw": 1000
+    "draw": 2000
   },
   "parts": [
     {
