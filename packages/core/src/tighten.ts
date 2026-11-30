@@ -378,8 +378,28 @@ function drawnTight(
   // other, as a part of the whole: none where it bends out of its plane, both strands bending alike
   let inPlane: number[] = [];
   const lies = ribbon > 0 && rods.length > 0;
+  // a pair tied round a thing lies by what it lies on; as it was tied, to begin with
+  const resting = (q: readonly Point3[], was: readonly Point3[]): Point3[] =>
+    laidOn(q, d, { rods, still: quiet, tied: given as Faces, neighbours }, was);
+  const asItWasTied = (): Point3[] =>
+    initial.map((point, i) => {
+      const t = from(initial[Math.min(i + 1, n)] as Point3, initial[Math.max(i - 1, 0)] as Point3);
+      const out = (given as Faces)(point, t);
+      const side: Point3 = [
+        out[1] * t[2] - out[2] * t[1],
+        out[2] * t[0] - out[0] * t[2],
+        out[0] * t[1] - out[1] * t[0],
+      ];
+      const l = size(side) || 1;
+      return [side[0] / l, side[1] / l, side[2] / l];
+    });
   const lay = (q: Particle[]): void => {
-    if (ribbon > 0) sides = pairSides(q, d, h, dress, faces, sides);
+    if (ribbon > 0) {
+      sides =
+        lies && given
+          ? resting(q, sides.length === q.length ? sides : asItWasTied())
+          : pairSides(q, d, h, dress, faces, sides);
+    }
     if (!lies) return;
     const raw = q.map((point, i) => {
       const [a, b] = [q[Math.max(i - 2, 0)] as Particle, q[Math.min(i + 2, n)] as Particle];
@@ -767,13 +787,14 @@ function drawnTight(
       false,
     ).points;
     for (let i = 1; i < fine.length - 1; i++) {
-      const limit = lies ? sharpest * widthAt(Math.round((i / (fine.length - 1)) * n)) : sharpest * wide;
+      // a pair lying on a thing is held by its strands, each of which is tried below: its middle line only as one rope
+      const limit = lies ? sharpest * d : sharpest * wide;
       if (bend(fine[i - 1] as Point3, fine[i] as Point3, fine[i + 1] as Point3) < limit) return false;
     }
     // and each strand of a pair, as it is laid along it, turned as it goes round what it lies on, bends no
     // tighter than the rope may, as it is pressed where it bears on itself
     if (ribbon > 0 && rods.length > 0) {
-      for (const strand of strandsOf(q, h, d, ribbon, dress, faces, sides)) {
+      for (const strand of strandsOf(q, h, d, ribbon, dress, faces, sides, sides)) {
         const [drawn] = drawnOf(strand, h);
         for (let i = 1; i < drawn.length - 1; i++) {
           if (
@@ -900,7 +921,7 @@ function drawnTight(
       // seen on the curve drawn through the particles, as the frame is drawn
       const seen =
         ribbon > 0
-          ? holesOfPair(p, h, d, ribbon, dress, faces, rods, sides)
+          ? holesOfPair(p, h, d, ribbon, dress, faces, rods, sides, lies && given ? (lay(p), sides) : undefined)
           : holesSeen(...drawnOf(p, h), radius, { ...(leaveOut ? { leaveOut } : {}), around: rods });
       if (seen.area < NO_HOLE * d * d) break;
       // the rope may be too thick, or the knot too locked, to close them: then it is left as it is
@@ -971,7 +992,8 @@ function drawnTight(
   }
 
   // the shapes kept are told apart by how far the rope moves, the strands of a pair as they lay
-  const firstLaid = ribbon > 0 ? pairSides(initial, d, h, 0, faces, laid[0]) : [];
+  const firstLaid =
+    ribbon === 0 ? [] : lies && given ? resting(initial, asItWasTied()) : pairSides(initial, d, h, 0, faces, laid[0]);
   const seen = (q: readonly Point3[], way: readonly Point3[]): readonly Point3[] =>
     ribbon > 0
       ? [-1, 1].flatMap((sign) =>
@@ -1295,6 +1317,166 @@ const IN_THE_FACE = 0.45;
 /** Along how much of a pair, either way, in diameters, the face it lies on is eased. */
 const FACE_EASE = 2;
 
+/**
+ * How near the side of a thing a pair lies against it; how near, where turns of the same rope that stay still lie
+ * round the thing, it lies on them; and how near its own standing part it lies round that: in diameters.
+ */
+const AGAINST = 1.3;
+const ON_THE_TURNS = 3.2;
+const ROUND_ITSELF = 1.6;
+/** From how far along a stretch that lies on nothing a pair begins to turn into the way it lies next, as a part of it. */
+const TURNS_LATE = 0.5;
+
+/**
+ * The way to the strand on the left of a pair tied round a thing, at each particle of its middle line: by what it
+ * lies on. Where it stays still, as it was tied. Against the thing, or on the still turns round it, flat on them.
+ * Round its own standing part, flat on that. Its end, once past its standing part, as it was tied where it is now.
+ * And where it lies on nothing it is carried along without turning over, and turns into the way it lies next, the
+ * short way, over the last of the stretch: so that its two strands lie side by side on what they lie on, and never
+ * wind round each other. The same way round as it lay before.
+ */
+function laidOn(
+  line: readonly Point3[],
+  d: number,
+  lies: {
+    readonly rods: readonly Rod[];
+    readonly still: readonly (readonly [number, number])[];
+    readonly tied: Faces;
+    readonly neighbours: number;
+  },
+  was: readonly Point3[],
+): Point3[] {
+  const n = line.length - 1;
+  const ways = line.map((_, i) => from(line[Math.min(i + 1, n)] as Point3, line[Math.max(i - 1, 0)] as Point3));
+  const cross = (a: Point3, b: Point3): Particle => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const unit = (v: Point3): Particle => {
+    const l = size(v) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  };
+  const square = (v: Point3, t: Point3): Particle => {
+    const on = dotOf(v, t);
+    return unit([v[0] - on * t[0], v[1] - on * t[1], v[2] - on * t[2]]);
+  };
+  // carried along by two reflections from one particle to the next: a frame that turns no more than the line does
+  const carried: Particle[] = [square(was[0] as Point3, ways[0] as Point3)];
+  for (let i = 0; i < n; i++) {
+    const v1 = sub(line[i + 1] as Point3, line[i] as Point3);
+    const c1 = dotOf(v1, v1) || 1e-12;
+    const reflect = (u: Point3, v: Point3, c: number): Particle => {
+      const k = (2 / c) * dotOf(v, u);
+      return [u[0] - k * v[0], u[1] - k * v[1], u[2] - k * v[2]];
+    };
+    const [rL, tL] = [reflect(carried[i] as Particle, v1, c1), reflect(ways[i] as Point3, v1, c1)];
+    const v2 = sub(ways[i + 1] as Point3, tL);
+    const c2 = dotOf(v2, v2);
+    carried.push(unit(c2 > 1e-12 ? reflect(rL, v2, c2) : rL));
+  }
+  const angle = (i: number, side: Point3): number => {
+    const [r, t] = [carried[i] as Particle, ways[i] as Point3];
+    return Math.atan2(dotOf(cross(r, side), t), dotOf(r, side));
+  };
+  const inStill = (i: number): boolean => lies.still.some(([a, b]) => i >= a && i <= b);
+  const firstStill = lies.still.length > 0 ? Math.min(...lies.still.map(([a]) => a)) : 0;
+  // where along each thing the turns that stay still lie
+  const spans = lies.rods.map((rod) => {
+    const axis = sub(rod.to, rod.from);
+    const long = size(axis) || 1;
+    let [lo, hi] = [Infinity, -Infinity];
+    for (let i = 0; i <= n; i++) {
+      if (!inStill(i)) continue;
+      const at = dotOf(sub(line[i] as Point3, rod.from), axis) / long;
+      [lo, hi] = [Math.min(lo, at), Math.max(hi, at)];
+    }
+    return { axis, long, lo: lo - d, hi: hi + d };
+  });
+  // the way out of what each particle lies on, and so the way across the pair there: as a turn of the frame it is
+  // carried in; nothing, where it lies on nothing
+  let roundItself = -1;
+  const outs = line.map((point, i): Point3 | null => {
+    const t = ways[i] as Point3;
+    if (inStill(i)) return lies.tied(point, t);
+    let out: Point3 | null = null;
+    lies.rods.forEach((rod, k) => {
+      const { axis, long, lo, hi } = spans[k] as (typeof spans)[number];
+      const along = Math.min(Math.max(dotOf(sub(point, rod.from), axis) / (long * long), 0), 1);
+      const away = sub(point, mix(rod.from, rod.to, along));
+      const far = size(away);
+      const gap = far - rod.radius;
+      const beside = along * long >= lo && along * long <= hi;
+      if (far > 1e-9 && (gap <= AGAINST * d || (beside && gap <= ON_THE_TURNS * d))) out = unit(away);
+    });
+    if (!out && i >= firstStill) {
+      // round its own standing part: the rope before the turns that stay still
+      let [least, nearest] = [Infinity, -1];
+      for (let j = 0; j < firstStill; j++) {
+        if (Math.abs(i - j) < lies.neighbours) continue;
+        const apart = size(sub(point, line[j] as Point3));
+        if (apart < least) [least, nearest] = [apart, j];
+      }
+      if (nearest >= 0 && least <= ROUND_ITSELF * d) {
+        out = unit(sub(point, line[nearest] as Point3));
+        roundItself = i;
+      }
+    }
+    return out;
+  });
+  // its end, once it has gone round its standing part, lies as it was tied where it is now
+  if (roundItself >= 0) {
+    for (let i = roundItself + 1; i <= n; i++) outs[i] ??= lies.tied(line[i] as Point3, ways[i] as Point3);
+  }
+  const wanted = line.map((_, i): number | null => {
+    const out = outs[i];
+    if (!out) return null;
+    const side = cross(out, ways[i] as Point3);
+    return size(side) < IN_THE_FACE ? null : angle(i, unit(side));
+  });
+  // a pair is the same either way round: of the two ways that lie it flat, the one nearest how it lay before
+  const before = was.map((side, i) => angle(i, square(side, ways[i] as Point3)));
+  // a turn is the same a whole turn further: each is taken the nearest to the one before it along the line
+  for (let i = 1; i < before.length; i++) {
+    const [last, turn] = [before[i - 1] as number, before[i] as number];
+    before[i] = turn + 2 * Math.PI * Math.round((last - turn) / (2 * Math.PI));
+  }
+  const known: number[] = [];
+  wanted.forEach((turn, i) => {
+    if (turn === null) return;
+    wanted[i] = turn + Math.PI * Math.round(((before[i] as number) - turn) / Math.PI);
+    known.push(i);
+  });
+  // where it lies on nothing: carried on as it was, and turned, late, into the way it lies next
+  const turns = line.map((_, i): number => {
+    if (known.length === 0) return before[i] as number;
+    const next = known.findIndex((k) => k >= i);
+    if (next === 0) return wanted[known[0] as number] as number;
+    if (next < 0) return wanted[known.at(-1) as number] as number;
+    const [a, b] = [known[next - 1] as number, known[next] as number];
+    const [from0, to] = [wanted[a] as number, wanted[b] as number];
+    if (b === i) return to;
+    const x = Math.min(Math.max(((i - a) / (b - a) - TURNS_LATE) / (1 - TURNS_LATE), 0), 1);
+    return from0 + (to - from0) * x * x * (3 - 2 * x);
+  });
+  // eased a little where one way of lying gives way to another, but not where it stays still
+  let eased = turns;
+  for (let pass = 0; pass < 2; pass++) {
+    const sums = [0];
+    for (const turn of eased) sums.push((sums.at(-1) as number) + turn);
+    eased = eased.map((turn, i) => {
+      if (inStill(i)) return turn;
+      const [lo, hi] = [Math.max(i - 2, 0), Math.min(i + 2, n)];
+      return ((sums[hi + 1] as number) - (sums[lo] as number)) / (hi - lo + 1);
+    });
+  }
+  return carried.map((r, i): Point3 => {
+    const b = cross(ways[i] as Point3, r);
+    const [c, s] = [Math.cos(eased[i] as number), Math.sin(eased[i] as number)];
+    return unit([c * r[0] + s * b[0], c * r[1] + s * b[1], c * r[2] + s * b[2]]);
+  });
+}
+
 /** The curve drawn through the particles of a shape, as a frame is drawn: its points, and how far along it each is. */
 function drawnOf(q: readonly Point3[], h: number): [readonly Point3[], readonly number[]] {
   const drawn = sampleCurve({ type: 'catmull-rom', points: q.map((point, k) => [...point, k * h] as const) }, false);
@@ -1310,8 +1492,9 @@ function strandsOf(
   turn: number,
   faces?: Faces,
   was?: readonly Point3[],
+  given?: readonly Point3[],
 ): [Particle[], Particle[]] {
-  const sides = pairSides(q, d, h, turn, faces, was);
+  const sides = given ?? pairSides(q, d, h, turn, faces, was);
   const strand = (way: number): Particle[] =>
     q.map((c, i) => {
       const side = sides[i] as Point3;
@@ -1333,8 +1516,9 @@ function holesOfPair(
   faces?: Faces,
   around: readonly Rod[] = [],
   was?: readonly Point3[],
+  given?: readonly Point3[],
 ): ReturnType<typeof holesSeen> {
-  const [one, other] = strandsOf(q, h, d, ribbon, turn, faces, was);
+  const [one, other] = strandsOf(q, h, d, ribbon, turn, faces, was, given);
   const [[a, as], [b, bs]] = [drawnOf(one, h), drawnOf(other, h)];
   const [far, back] = [(as.at(-1) as number) + d, bs.at(-1) as number];
   return holesSeen([...a, ...[...b].reverse()], [...as, ...[...bs].reverse().map((v) => far + back - v)], d / 2, {
@@ -1347,6 +1531,8 @@ const SPAN = 6;
 /** How many particles of the eye, at either end, are left for the rope to come round from the pair. */
 const EYE_EASE = 7;
 
+/** Over how many particles back from its tip the two strands of a bight that runs on are taken to open towards it. */
+const TIP_OPENS = 32;
 /** How many points of a path either side of where the tip of a bight meets its pair are eased, and how often. */
 const TIP_EASE = 8;
 const TIP_EASINGS = 24;
@@ -1397,7 +1583,7 @@ function tightenInBight(
   radius: number,
   held: readonly [number, number],
   options: TightenOptions,
-): Tightening | null {
+): (Tightening & { readonly tied: readonly Point3[] }) | null {
   const d = 2 * radius;
   const length = s[s.length - 1] ?? 0;
   const n = Math.max(Math.round(length / ((options.spacing ?? 0.25) * d)), 8);
@@ -1463,7 +1649,11 @@ function tightenInBight(
   if (core.shapes.length === 0) return null;
   // which side of the middle line the first strand lies on, going from the ends to the eye
   const side =
-    Math.sign(dotOf(sub(p[0] as Particle, middle[0] as Particle), pairSides(middle, d, h, 0, faces)[0] as Point3)) || 1;
+    rods.length > 0
+      ? Math.sign(dotOf(tiedSides[0] as Point3, (core.sides[0] as readonly Point3[])[0] as Point3)) || 1
+      : Math.sign(
+          dotOf(sub(p[0] as Particle, middle[0] as Particle), pairSides(middle, d, h, 0, faces)[0] as Point3),
+        ) || 1;
   // the last particle of the middle line that is in the knot, touching another part of it
   const knotEnd = (line: readonly Point3[]): number => {
     const near = Math.round((Math.PI * (half + radius)) / (core.spacing || 1));
@@ -1489,6 +1679,11 @@ function tightenInBight(
     from(p[last] as Point3, p[last + 2] as Point3),
   );
   const ease = options.still ? 1 : EYE_EASE;
+  // how far from the middle line each strand was, as tied, at each particle back from the tip: they open towards it
+  const opening = Array.from({ length: Math.min(TIP_OPENS, m) }, (_, back) => {
+    const i = m - 1 - back;
+    return Math.max(size(sub(p[i] as Particle, p[fellows[i] as number] as Particle)) / 2, half);
+  });
   const mouth = mix(p[m - 1] as Particle, p[last] as Particle, 0.5);
   const shapes = core.shapes.map((whole, k) => {
     // the pair runs on from the knot to the eye as far as it did as tied: what the knot gives up runs out into
@@ -1500,7 +1695,9 @@ function tightenInBight(
     const [first, second]: [Particle[], Particle[]] = [[], []];
     line.forEach((c, i) => {
       const way = sides[i] as Point3;
-      const [x, y, z] = [side * half * way[0], side * half * way[1], side * half * way[2]];
+      // as far apart as the strands are; and, as they come to the tip of a bight that runs on, as they opened to it
+      const apart = options.still ? (opening[Math.round(((line.length - 1 - i) * core.spacing) / h)] ?? half) : half;
+      const [x, y, z] = [side * apart * way[0], side * apart * way[1], side * apart * way[2]];
       first.push([c[0] + x, c[1] + y, c[2] + z]);
       second.push([c[0] - x, c[1] - y, c[2] - z]);
     });
@@ -1543,7 +1740,9 @@ function tightenInBight(
     const trim = Math.max(-spare, 0);
     return evenly(longer, trim, total + 2 * reach - trim, n);
   });
-  return { spacing: h, shapes: evenlyKept(p, shapes, options.keep ?? 11, d).map((k) => shapes[k] as Particle[]) };
+  // every shape it passed through, and the shape it was tied in: those kept are chosen among the ones that keep
+  // the rules
+  return { spacing: h, shapes, tied: p };
 }
 
 const dotOf = (a: Point3, b: Point3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -1663,8 +1862,15 @@ export function tighteningFrames(document: KnotDocument, start: Frame, options: 
   if (inBight) {
     const frames = inBight.shapes.map((shape, k) => frameOf(shape, inBight.spacing, `tightening-${k + 1}`));
     const all = { ...document, geometry: { frames: [start, ...frames] } };
-    const kept = frames.findIndex((frame) => checkFrame(all, frame).some((issue) => issue.level === 'error'));
-    if (kept !== 0) dressed = { ...inBight, shapes: kept < 0 ? inBight.shapes : inBight.shapes.slice(0, kept) };
+    // a shape on the way that breaks a rule is left out; and of those that keep them, so many are kept, as far
+    // apart as each other in how much the knot changes
+    const sound = inBight.shapes.filter((_, k) =>
+      checkFrame(all, frames[k] as Frame).every((issue) => issue.level !== 'error'),
+    );
+    if (sound.length > 0) {
+      const kept = evenlyKept(inBight.tied, sound, options.keep ?? 11, 2 * (rope.radius ?? 0.5));
+      dressed = { spacing: inBight.spacing, shapes: kept.map((k) => sound[k] as Point3[]) };
+    }
   }
   const { spacing, shapes } =
     dressed ??
