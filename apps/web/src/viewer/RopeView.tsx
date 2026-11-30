@@ -17,6 +17,8 @@ export interface ViewName {
 
 interface Props {
   readonly ropes: readonly RopeSpec[];
+  /** Whether the ropes are moving, given again many times a second: they are then drawn more lightly. */
+  readonly moving?: boolean;
   /** What the picture shows, for people who cannot see it. */
   readonly label: string;
   /** What the camera takes in to begin with. Without it, the view suits the knots of the laboratory. */
@@ -60,6 +62,7 @@ export const VIEW_MARGINS = { top: 84, right: 45, bottom: 40, left: 45 } as cons
 /** The single React component around the imperative viewport. */
 export function RopeView({
   ropes,
+  moving = false,
   label,
   fit,
   emphasis = NONE,
@@ -116,7 +119,7 @@ export function RopeView({
   }, [objects]);
 
   useEffect(() => {
-    viewport.current?.setRopes(ropes);
+    viewport.current?.setRopes(ropes, moving);
     drawn.current = ropes;
   }, [ropes]);
 

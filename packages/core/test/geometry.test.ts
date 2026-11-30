@@ -180,3 +180,58 @@ it('reads over and under from depth', () => {
   expect(diagram.strands).toEqual({ a: [['c1', 'o']], b: [['c1', 'u']] });
   expect(diagram.crossings).toEqual([{ id: 'c1', sign: 1 }]); // a runs along +x over b running along +y
 });
+
+describe('a long curve, whose segments are tried only against those over the same part of the drawing', () => {
+  // a curve that wanders, crossing itself a great deal: its numbers come one from the other, the same every time
+  let seed = 7;
+  const random = (): number => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const wander = (count: number): Point3[] => {
+    const points: Point3[] = [[0, 0, 0]];
+    let heading = 0;
+    for (let i = 1; i < count; i++) {
+      // round and round, and a little astray: it comes back over itself again and again
+      heading += 0.35 + (random() - 0.5) * 1.6;
+      const before = points[i - 1] as Point3;
+      points.push([before[0] + 0.5 * Math.cos(heading), before[1] + 0.5 * Math.sin(heading), random() * 3 + i * 1e-3]);
+    }
+    return points;
+  };
+  /** The crossings of a curve seen from +z, every segment tried against every other: where along each, and which is over. */
+  const everyPair = (points: readonly Point3[]): [number, number, boolean][] => {
+    const crossings: [number, number, boolean][] = [];
+    for (let i = 0; i + 1 < points.length; i++) {
+      for (let j = i + 2; j + 1 < points.length; j++) {
+        const [a, b, c, d] = [points[i], points[i + 1], points[j], points[j + 1]] as Point3[];
+        const [rx, ry, qx, qy] = [b![0] - a![0], b![1] - a![1], d![0] - c![0], d![1] - c![1]];
+        const denominator = rx * qy - ry * qx;
+        if (Math.abs(denominator) < 1e-14) continue;
+        const [dx, dy] = [c![0] - a![0], c![1] - a![1]];
+        const [u, v] = [(dx * qy - dy * qx) / denominator, (dx * ry - dy * rx) / denominator];
+        if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+        crossings.push([i + u, j + v, a![2] + u * (b![2] - a![2]) > c![2] + v * (d![2] - c![2])]);
+      }
+    }
+    return crossings;
+  };
+
+  it.each([80, 400, 1500])('finds every crossing of %i segments, each once, as trying every pair does', (count) => {
+    const points = wander(count);
+    const expected = everyPair(points);
+    const { diagram, visits, issues } = diagramFromGeometry([{ id: 'rope', closed: false, points }]);
+    expect(issues).toEqual([]);
+    expect(diagram.crossings).toHaveLength(expected.length);
+    expect(expected.length).toBeGreaterThan(count / 20);
+    // each crossing is met twice along the rope, at the two places every pair finds, once over and once under
+    const met = (visits['rope'] ?? []).map((visit) => `${visit.at.toFixed(9)}${visit.pass}`).sort();
+    const sought = expected
+      .flatMap(([first, second, over]) => [
+        `${first.toFixed(9)}${over ? 'o' : 'u'}`,
+        `${second.toFixed(9)}${over ? 'u' : 'o'}`,
+      ])
+      .sort();
+    expect(met).toEqual(sought);
+  });
+});
