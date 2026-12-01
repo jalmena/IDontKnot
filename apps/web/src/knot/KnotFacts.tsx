@@ -10,10 +10,11 @@ export interface Facts {
   readonly endsOutside: boolean;
   /**
    * The Jones polynomial of the knot with its ends joined, as the core returns it: outside the knot when
-   * its ends lie there; or else over the whole knot, and under it.
+   * its ends lie there; or else over the whole knot, and under it. Of two ropes tied together, joined into
+   * one: the start of each to the start of the other, and end to end.
    */
   readonly closures: readonly {
-    side: 'outside' | 'over' | 'under' | 'alone';
+    side: 'outside' | 'over' | 'under' | 'alone' | 'together';
     value: Readonly<Record<string, number>>;
   }[];
 }
@@ -27,6 +28,8 @@ interface Props {
 /** What the core computes for a knot of the library, from its shape in space. */
 export function KnotFacts({ facts, material }: Props) {
   const { t } = useTranslation();
+  // of several ropes, what is said of the rope is said of each
+  const several = facts.diagram.components.filter((component) => component.kind === 'rope').length > 1;
   return (
     <dl className="facts" data-testid="facts">
       <div>
@@ -38,16 +41,16 @@ export function KnotFacts({ facts, material }: Props) {
         <dd>{facts.writhe > 0 ? `+${facts.writhe}` : facts.writhe}</dd>
       </div>
       <div>
-        <dt>{t('knot.facts.alternating')}</dt>
+        <dt>{t(several ? 'knot.facts.alternatingEach' : 'knot.facts.alternating')}</dt>
         <dd>{facts.alternating ? t('lab.facts.yes') : t('lab.facts.no')}</dd>
       </div>
       <div>
-        <dt>{t('knot.facts.endsOutside')}</dt>
+        <dt>{t(several ? 'knot.facts.endsOutsideAll' : 'knot.facts.endsOutside')}</dt>
         <dd>{facts.endsOutside ? t('lab.facts.yes') : t('lab.facts.no')}</dd>
       </div>
       <div className="facts__wide">
         <dt>
-          {t('lab.facts.code')}
+          {t(several ? 'knot.facts.codeEach' : 'lab.facts.code')}
           <small>{t('lab.facts.codeHelp')}</small>
         </dt>
         <dd className="code">

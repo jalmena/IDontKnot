@@ -6,6 +6,8 @@ import {
   cutCurve,
   diagramFromGeometry,
   framePolylines,
+  isPlanar,
+  joinComponents,
   jonesPolynomial,
   MAX_CROSSINGS_FOR_STATE_SUM,
   joinedAcross,
@@ -90,6 +92,23 @@ function closuresOf(document: KnotDocument, curves: readonly FrameCurve[], diagr
     return [{ side: 'alone', value: jonesPolynomial(closeOpenComponents(alone.diagram)) }];
   }
   if (document.topology?.closure === 'exterior') {
+    // two ropes tied together are joined into one, as the two ends of one cord tied round something are: the
+    // start of each to the start of the other, standing part to standing part, and end to end. Each closed on
+    // itself, they would be two loops that come apart. Said only where the ends lie so that it can be done
+    // outside the knot, without a new crossing, and they are the same ends of the two
+    const ropes = document.components.filter((component) => component.kind === 'rope');
+    const [one, other] = ropes;
+    if (ropes.length === 2 && one && other && curves.length === 2) {
+      const same =
+        !one.closed &&
+        !other.closed &&
+        one.ends?.start?.role === other.ends?.start?.role &&
+        one.ends?.end?.role === other.ends?.end?.role;
+      const joined = joinComponents(diagram, [{ component: one.id }, { component: other.id, reversed: true }]);
+      return same && isPlanar(joined) && computable(joined)
+        ? [{ side: 'together', value: jonesPolynomial(joined) }]
+        : [];
+    }
     return computable(diagram) ? [{ side: 'outside', value: jonesPolynomial(closeOpenComponents(diagram)) }] : [];
   }
   const [rope] = curves;
@@ -181,11 +200,20 @@ export function KnotPage({ knot }: Props) {
   );
   // a knot tied round a thing is framed with the thing's place in the middle, whether it is shown or not
   const centre = fixed[0];
-  const pulledShape = useMemo<RopeShape | null>(() => {
+  // each rope that is tightened, as it has come to
+  const pulledShapes = useMemo<readonly RopeShape[] | null>(() => {
     if (!tightening || amount <= 0) return null;
-    const points = shapeAt(tightening, eased(amount));
-    return { points, s: points.map((_, k) => (k * ropeLength) / (points.length - 1)), radius: ropeRadius };
-  }, [tightening, amount, ropeLength, ropeRadius]);
+    return shapeAt(tightening, eased(amount)).map((points, which) => {
+      const long = document.components.find((component) => component.id === tightening.ropes[which])?.length;
+      return {
+        points,
+        s: points.map((_, k) => (k * (long ?? ropeLength)) / (points.length - 1)),
+        radius: ropeRadius,
+      };
+    });
+  }, [tightening, amount, document, ropeLength, ropeRadius]);
+  // a knot shown against a thing is a knot of one rope
+  const pulledShape = pulledShapes?.[0] ?? null;
   // how far the tightened rope is moved: so that it rests against the plate, or its eye stays round the post
   const moved = useMemo<Point3>(() => {
     // the rope is moved only against a thing it is shown with: round one it is tied round, it is drawn tight
@@ -204,13 +232,14 @@ export function KnotPage({ knot }: Props) {
   const ropes = useMemo(() => {
     const shaped = (curve: FrameCurve, index: number): FrameCurve => {
       let shape: RopeShape = { points: curve.points, s: curve.s, radius: ropeRadius };
-      if (pulledShape && curve.id === tightening?.rope) {
-        const points = pulledShape.points.map((point): Point3 => [
+      const pulled = pulledShapes?.[tightening?.ropes.indexOf(curve.id) ?? -1];
+      if (pulled) {
+        const points = pulled.points.map((point): Point3 => [
           point[0] + moved[0],
           point[1] + moved[1],
           point[2] + moved[2],
         ]);
-        shape = { ...pulledShape, points };
+        shape = { ...pulled, points };
       } else if (!tied && index === rope) {
         const laid = bight ? fedByBight(curve, state.position, length) : fed(curve, state.position, length);
         shape = { points: laid.points, s: laid.s, radius: ropeRadius };
@@ -229,7 +258,7 @@ export function KnotPage({ knot }: Props) {
     curves,
     material,
     tightening,
-    pulledShape,
+    pulledShapes,
     moved,
     tied,
     rope,
@@ -278,11 +307,15 @@ export function KnotPage({ knot }: Props) {
   );
   const facts = useMemo(() => {
     const { diagram, visits } = diagramFromGeometry(curves);
-    const passes = diagram.components.flatMap((component) => strandOf(diagram, component.id).map(([, pass]) => pass));
+    // each rope, and each thing, along itself: where one ends and the next begins nothing alternates
+    const alternating = diagram.components.every((component) => {
+      const passes = strandOf(diagram, component.id).map(([, pass]) => pass);
+      return passes.every((pass, i) => i === 0 || pass !== passes[i - 1]);
+    });
     return {
       diagram,
       visits,
-      alternating: passes.every((pass, i) => i === 0 || pass !== passes[i - 1]),
+      alternating,
       writhe: writhe(diagram),
       endsOutside: ropeEndsShareOneFace(diagram),
       // what knot it is with its ends joined: outside the knot, for a document that takes its ends as held

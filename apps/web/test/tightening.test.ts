@@ -7,11 +7,15 @@ const tightening = tighteningOf(document);
 if (!tightening) throw new Error('the figure-eight knot of the library can be tightened');
 const { length = 0 } = document.components[0] ?? {};
 
+/** The shape of its one rope when it is tightened by so much. */
+const shapeOf = (amount: number): readonly (readonly number[])[] => shapeAt(tightening, amount)[0] ?? [];
+
 const run = (points: readonly (readonly number[])[]): number =>
   points.slice(1).reduce((sum, point, i) => sum + Math.hypot(...point.map((x, c) => x - points[i]![c]!)), 0);
 
 it('reads how a knot is tightened: its shapes, each given at the same places of the knot', () => {
-  expect(tightening.rope).toBe('rope');
+  expect(tightening.ropes).toEqual(['rope']);
+  expect(tightening.ranges).toEqual([[0, (tightening.shapes[0]?.length ?? 0) - 1]]);
   expect(tightening.shapes).toHaveLength(document.geometry?.tightening?.length ?? 0);
   const count = tightening.shapes[0]?.length ?? 0;
   expect(count).toBeGreaterThan(300);
@@ -34,8 +38,8 @@ it('has nothing to say of a knot whose document does not say how it is tightened
 
 it('goes from the shape the knot is tied in to the tightest, as points at equal distances along the rope', () => {
   for (const amount of [0, 0.31, 1, 7]) {
-    const shape = shapeAt(tightening, amount);
-    expect(shape).toHaveLength(tightening.count + 1);
+    const shape = shapeOf(amount);
+    expect(shape).toHaveLength((tightening.counts[0] ?? 0) + 1);
     const gaps = shape.slice(1).map((point, i) => Math.hypot(...point.map((x, c) => x - shape[i]![c]!)));
     // a little uneven where the rope is pushed aside, so as not to pass through itself
     expect(Math.max(...gaps) / Math.min(...gaps)).toBeLessThan(1.08);
@@ -44,11 +48,11 @@ it('goes from the shape the knot is tied in to the tightest, as points at equal 
   const [first, last] = [tightening.shapes[0]!, tightening.shapes.at(-1)!];
   const near = (a: readonly number[] | undefined, b: readonly number[] | undefined): void =>
     a?.forEach((x, c) => expect(x).toBeCloseTo(b?.[c] ?? NaN, 6));
-  near(shapeAt(tightening, 0)[0], first[0]);
-  near(shapeAt(tightening, 0).at(-1), first.at(-1));
-  near(shapeAt(tightening, 1).at(-1), last.at(-1));
-  expect(run(shapeAt(tightening, 0))).toBeCloseTo(run(first), 1);
-  expect(run(shapeAt(tightening, 1))).toBeCloseTo(run(last), 1);
+  near(shapeOf(0)[0], first[0]);
+  near(shapeOf(0).at(-1), first.at(-1));
+  near(shapeOf(1).at(-1), last.at(-1));
+  expect(run(shapeOf(0))).toBeCloseTo(run(first), 1);
+  expect(run(shapeOf(1))).toBeCloseTo(run(last), 1);
 });
 
 it('tightens steadily: no part of the knot closes ahead of the rest and opens again', () => {
@@ -56,8 +60,8 @@ it('tightens steadily: no part of the knot closes ahead of the rest and opens ag
   // rope is, all the way through
   const heights: number[] = [];
   for (let amount = 0; amount <= 1.0001; amount += 0.0125) {
-    const shape = shapeAt(tightening, amount);
-    heights.push(Math.max(...shape.map((point) => Math.abs(point[1]))));
+    const shape = shapeOf(amount);
+    heights.push(Math.max(...shape.map((point) => Math.abs(point[1] ?? 0))));
     // a shape between two shapes of the tightening is not a shorter rope, as it is when each point of
     // the rope is moved straight from its place in one to its place in the next
     expect(run(shape) / length).toBeGreaterThan(0.985);
@@ -104,21 +108,29 @@ it('takes longer to draw tight a knot that changes more, but never more than a l
   }
 });
 
-it('never passes the rope through itself as a knot is drawn tight', () => {
+it('never passes a rope through itself, nor through another, as a knot is drawn tight', () => {
   for (const id of Object.keys(KNOTS)) {
     const knot = tighteningOf(KNOTS[id]!.document);
     if (!knot) continue;
     const d = knot.diameter;
     for (let k = 0; k <= 60; k++) {
-      const shape = shapeAt(knot, k / 60);
-      const step = Math.hypot(...shape[1]!.map((x, c) => x - shape[0]![c]!));
-      const neighbours = Math.ceil((Math.PI * d) / step);
+      const ropes = shapeAt(knot, k / 60);
       let least = Infinity;
-      for (let i = 0; i < shape.length; i += 2) {
-        for (let j = i + neighbours; j < shape.length; j += 2) {
-          least = Math.min(least, Math.hypot(...shape[i]!.map((x, c) => x - shape[j]![c]!)));
+      ropes.forEach((shape, which) => {
+        const step = Math.hypot(...shape[1]!.map((x, c) => x - shape[0]![c]!));
+        const neighbours = Math.ceil((Math.PI * d) / step);
+        for (let i = 0; i < shape.length; i += 2) {
+          for (let j = i + neighbours; j < shape.length; j += 2) {
+            least = Math.min(least, Math.hypot(...shape[i]!.map((x, c) => x - shape[j]![c]!)));
+          }
+          // nor through another rope of the knot
+          for (const other of ropes.slice(which + 1)) {
+            for (let j = 0; j < other.length; j += 2) {
+              least = Math.min(least, Math.hypot(...shape[i]!.map((x, c) => x - other[j]![c]!)));
+            }
+          }
         }
-      }
+      });
       // as near as a rope pressed a little thinner where it bears on itself, and no nearer
       expect(least / d, `${id} at ${k / 60}`).toBeGreaterThan(0.84);
     }

@@ -28,8 +28,10 @@ const issues = [
   ...document.geometry.frames.flatMap((each) => checkFrame(document, each)),
   ...(document.construction?.methods ?? []).flatMap((method) => checkMethod(document, method)),
 ].filter((issue) => issue.level === 'error');
-const strand = document.topology.diagram.strands[document.components[0].id];
-console.log(id, 'length', document.components[0].length, '| crossings', strand.map(([crossing, pass]) => crossing.slice(1) + pass).join(' '));
+for (const rope of document.components.filter((component) => component.kind === 'rope')) {
+  const strand = document.topology.diagram.strands[rope.id];
+  console.log(id, rope.id, 'length', rope.length, '| crossings', strand.map(([crossing, pass]) => crossing.slice(1) + pass).join(' '));
+}
 console.log('frames', document.geometry.frames.map((each) => each.id).join(' '));
 if (issues.length > 0) {
   for (const issue of issues.slice(0, 12)) console.log(' ', issue.rule, issue.frame ?? '', issue.message);

@@ -1,0 +1,72 @@
+{
+  "format": "idk-entry",
+  "formatVersion": "0.1.0",
+  "knot": "reef-knot",
+  "names": {
+    "en": "Reef knot",
+    "es": "Nudo de rizo"
+  },
+  "category": "binding",
+  "uses": {
+    "nautical": {
+      "text": {
+        "en": "To tie the reef points round a sail that is shortened, which gave it its name, and to tie up a sail that is furled: it lies flat against the sail and is cast off with one pull.",
+        "es": "Para atar los rizos alrededor de una vela que se acorta, de donde le viene el nombre, y para aferrar una vela recogida: queda plano contra la vela y se suelta de un tirón."
+      }
+    },
+    "decorative": {
+      "text": {
+        "en": "To tie the two ends of one cord round something: a parcel, a bundle, a bandage. It lies flat against what it binds.",
+        "es": "Para atar los dos extremos de un mismo cordón alrededor de algo: un paquete, un fardo, un vendaje. Queda plano contra lo que ata."
+      }
+    }
+  },
+  "afterLoad": {
+    "en": "After a load it unties easily: pull one end back along its own standing part and the knot turns into a lark's head, which slides off.",
+    "es": "Después de soportar carga se deshace con facilidad: tira de un chicote hacia atrás, a lo largo de su propio firme, y el nudo se convierte en un nudo de alondra, que sale deslizando."
+  },
+  "cautions": {
+    "en": "It binds; it does not join. Between two ropes that take a load it can slip or turn over, most of all if they differ in thickness or stiffness. And if the end does not come back out of the bight on the side it went in by, it is a granny knot, which slips.",
+    "es": "Sirve para atar, no para unir. Entre dos cuerdas que soportan carga puede deslizarse o volcarse, sobre todo si son de distinto grosor o rigidez. Y si el chicote no vuelve a salir del seno por el mismo lado por el que entró, sale un nudo de vaca, que se desliza."
+  },
+  "parts": {
+    "left-standing-part": {
+      "en": "Left standing part",
+      "es": "Firme izquierdo"
+    },
+    "left-tail": {
+      "en": "Left tail",
+      "es": "Chicote izquierdo"
+    },
+    "right-standing-part": {
+      "en": "Right standing part",
+      "es": "Firme derecho"
+    },
+    "right-tail": {
+      "en": "Right tail",
+      "es": "Chicote derecho"
+    }
+  },
+  "methods": {
+    "round-a-bight": {
+      "name": {
+        "en": "Round a bight",
+        "es": "Alrededor de un seno"
+      },
+      "steps": {
+        "through-bight": {
+          "en": "Make a bight in one end and leave it lying. Lead the other end up through it: in under its round, and out over one of its legs.",
+          "es": "Haz un seno con un chicote y déjalo quieto. Mete el otro chicote por el seno, de abajo arriba: entra por debajo de su curva y sale por encima de uno de sus cabos."
+        },
+        "round-behind": {
+          "en": "Take it round behind both legs of the bight.",
+          "es": "Llévalo por detrás de los dos cabos del seno."
+        },
+        "back-through": {
+          "en": "Lead it back down through the bight: over the other leg, and out under the round. It comes out beside its own standing part.",
+          "es": "Vuelve a meterlo por el seno, de arriba abajo: por encima del otro cabo y por debajo de la curva. Sale junto a su propio firme."
+        }
+      }
+    }
+  }
+}
