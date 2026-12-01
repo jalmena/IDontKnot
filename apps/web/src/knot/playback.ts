@@ -96,6 +96,11 @@ export function playStep(timeline: Timeline, index: number): Playback {
   return { position: from, playing: true, target, through: false, rest: 0 };
 }
 
+/** Whether the end is on its way: playing, and not resting at a stop it has reached. */
+export function moving(state: Playback): boolean {
+  return state.playing && state.rest <= 0;
+}
+
 /** The state some seconds later. */
 export function tick(state: Playback, timeline: Timeline, seconds: number, speed: number): Playback {
   if (!state.playing) return state;

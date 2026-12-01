@@ -1,5 +1,6 @@
-import { torusKnot, type Point3 } from '@idontknot/core';
+import { framePolylines, torusKnot, type Point3 } from '@idontknot/core';
 import { describe, expect, it } from 'vitest';
+import { KNOTS } from '../src/knot/library.ts';
 import {
   buildCap,
   buildDome,
@@ -12,6 +13,7 @@ import {
   resample,
   rotationMinimisingFrames,
   strandPlace,
+  thinned,
 } from '../src/viewer/tube.ts';
 
 const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
@@ -66,6 +68,75 @@ describe('resampling', () => {
     const finer = resample(open, false, 0.05);
     expect(finer[0]).toEqual(open[0]);
     expect(finer[finer.length - 1]).toEqual(open[9]);
+  });
+});
+
+describe('a curve given by more points than a drawing of it needs', () => {
+  // a circle of radius 5 by a thousand points, 0.031 apart
+  const round: Point3[] = Array.from({ length: 1000 }, (_, i) => {
+    const angle = (2 * Math.PI * i) / 1000;
+    return [5 * Math.cos(angle), 5 * Math.sin(angle), 0];
+  });
+  const gapsOf = (points: readonly Point3[], closed: boolean): number[] =>
+    points
+      .slice(0, closed ? points.length : -1)
+      .map((point, i) => length(point.map((x, axis) => x - points[(i + 1) % points.length]![axis]!)));
+
+  it('is drawn by points about as far apart as asked, all of them its own', () => {
+    const open = round.slice(0, 600);
+    const fewer = thinned(open, false, 0.25);
+    expect(fewer.length).toBeLessThan(open.length / 6);
+    expect(fewer.length).toBeGreaterThan(open.length / 9);
+    fewer.forEach((point) => expect(open).toContain(point));
+    const gaps = gapsOf(fewer, false);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(0.25 * 1.5 + 1e-9);
+    // none much shorter than the rest, and the last not under half of them: a curve drawn through them would
+    // kink there
+    expect(Math.min(...gaps.slice(0, -1))).toBeGreaterThan(0.25 * 0.8);
+    expect(gaps.at(-1)).toBeGreaterThanOrEqual(0.25 / 2);
+    expect(fewer[0]).toBe(open[0]);
+    expect(fewer.at(-1)).toBe(open.at(-1));
+  });
+
+  it('meets itself after a last gap like the others when it is closed', () => {
+    const fewer = thinned(round, true, 0.25);
+    const gaps = gapsOf(fewer, true);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(0.25 * 1.5 + 1e-9);
+    expect(Math.min(...gaps)).toBeGreaterThan(0.25 * 0.5);
+    expect(curveLength(fewer, true) / curveLength(round, true)).toBeCloseTo(1, 3);
+  });
+
+  it('keeps every point of a curve given by few, or by two', () => {
+    const sparse = round.filter((_, i) => i % 20 === 0);
+    expect(thinned(sparse, false, 0.25)).toEqual(sparse);
+    expect(thinned(sparse, true, 0.25)).toEqual(sparse);
+    expect(thinned(round.slice(0, 2), false, 0.25)).toEqual(round.slice(0, 2));
+  });
+
+  it('keeps the points that are far apart where others are near each other', () => {
+    // fine, then coarse: a rope that waits straight behind the way of its knot
+    const mixed: Point3[] = [
+      ...Array.from({ length: 200 }, (_, i): Point3 => [i * 0.03, 0, 0]),
+      ...Array.from({ length: 10 }, (_, i): Point3 => [6 + i, 0, 0]),
+    ];
+    const fewer = thinned(mixed, false, 0.25);
+    mixed.slice(200).forEach((point) => expect(fewer).toContain(point));
+    expect(fewer.length).toBeLessThan(50);
+  });
+
+  it('draws the longest rope of the library by no more rows than a short one, length for length', () => {
+    const rope = (id: string): Point3[] => {
+      const { document } = KNOTS[id]!;
+      const frame = document.geometry!.frames[0]!;
+      return framePolylines(document, frame)[0]!.points as Point3[];
+    };
+    const rows = (id: string): number => {
+      const points = rope(id);
+      return resample(thinned(points, false, 0.11), false, 0.11).length / curveLength(points, false);
+    };
+    expect(rows('single-column-tie')).toBeLessThan(rows('bowline') * 1.2);
+    // which it was not, by its many points
+    expect(rope('single-column-tie').length / curveLength(rope('single-column-tie'), false)).toBeGreaterThan(20);
   });
 });
 

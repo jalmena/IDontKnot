@@ -4,6 +4,7 @@ import {
   begin,
   BIGHT_PACE,
   done,
+  moving,
   next,
   PACE,
   pause,
@@ -129,4 +130,18 @@ it('leads a bight faster than an end: it brings the rope in from both ends at on
   expect(tick(playing, read, 1, 1).position).toBeCloseTo(read.start + BIGHT_PACE, 6);
   // and an end goes at the pace it always has
   expect(timelineOf(KNOTS['figure-eight']!.document.construction!.methods[0]!).pace).toBeUndefined();
+});
+
+it('says the end is on its way only while it goes: not at rest at a stop, paused, or tied', () => {
+  const playing = play(begin(timeline), timeline);
+  expect(moving(playing)).toBe(true);
+  expect(moving(after(playing, 1))).toBe(true);
+  // it has come to the first stop, and rests there before it goes on
+  const resting = after(playing, 2.1);
+  expect(resting).toMatchObject({ position: 20, playing: true });
+  expect(resting.rest).toBeGreaterThan(0);
+  expect(moving(resting)).toBe(false);
+  expect(moving(after(resting, REST + 0.2))).toBe(true);
+  expect(moving(pause(after(playing, 1)))).toBe(false);
+  expect(moving(done(timeline))).toBe(false);
 });

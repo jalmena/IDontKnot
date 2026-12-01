@@ -58,6 +58,7 @@ import {
   curveLength,
   laidFrames,
   resample,
+  thinned,
   type TubeData,
 } from './tube.ts';
 
@@ -116,6 +117,8 @@ const OPTICAL_LIFT = 0.03;
 const MAX_ROWS = 2400;
 /** How many times coarser the rows of a rope are while it moves; and how many materials are kept at most. */
 const MOVING_ROWS = 2;
+/** How far apart the rows of the plain drawing are, in radii of the rope, where the rope is given by more points. */
+const PLAIN_ROWS = 0.44;
 const MOST_SKINS = 48;
 const MAX_FIBRES = 12000;
 /** Where the key light stands, seen from the ropes: to one side and above, or almost straight above. */
@@ -279,7 +282,8 @@ export class RopeViewport {
       else this.drawFull(spec, place, moving);
     });
     if (this.detail === 'full') this.aimShadows(specs);
-    this.shade();
+    // what has just been made has all its light: it is shaded only if a stretch is brought out
+    if (this.stretches.length > 0) this.shade();
     this.lay();
     this.render();
     if (!this.shown && specs.length > 0) {
@@ -299,9 +303,15 @@ export class RopeViewport {
     this.render();
   }
 
-  /** Dims all the rope except these stretches of it. With none, every rope is drawn as it is. */
-  emphasise(stretches: readonly Stretch[]): void {
+  /**
+   * Dims all the rope except these stretches of it. With none, every rope is drawn as it is. With `draw` false
+   * nothing is drawn yet: the ropes are about to be given, and giving them shades them and draws.
+   */
+  emphasise(stretches: readonly Stretch[], draw = true): void {
+    // nothing was brought out and nothing is: the picture is as it was, and is not drawn again
+    if (stretches.length === 0 && this.stretches.length === 0) return;
     this.stretches = stretches;
+    if (!draw) return;
     this.shade();
     this.render();
   }
@@ -649,7 +659,9 @@ export class RopeViewport {
     }
   }
 
-  private drawPlain({ points, closed, radius, material, index }: RopeSpec, place: number): void {
+  private drawPlain({ points: given, closed, radius, material, index }: RopeSpec, place: number): void {
+    // a rope given by more points than the drawing needs is drawn by fewer of them
+    const points = thinned(given, closed, radius * PLAIN_ROWS);
     const rope = buildTube(points, closed, radius, { sides: 8 });
     const hull = buildTube(points, closed, radius * 1.14, { sides: 8 });
     const flat = (): Material =>
@@ -672,11 +684,10 @@ export class RopeViewport {
     // enough rows for the strands to turn smoothly, without letting a long rope grow without limit; half as many
     // while it moves
     const coarser = moving ? MOVING_ROWS : 1;
-    const fine = resample(
-      points,
-      closed,
-      Math.max(radius * 0.22 * coarser, (curveLength(points, closed) * coarser) / MAX_ROWS),
-    );
+    const spacing = Math.max(radius * 0.22 * coarser, (curveLength(points, closed) * coarser) / MAX_ROWS);
+    // and no more rows than that, however many points the rope is given by: a long rope tied round and round, as
+    // a tie of a doubled rope is, comes with many times more of them than are seen
+    const fine = resample(thinned(points, closed, spacing), closed, spacing);
     const colour = ropeColour(material, index);
     const maps = this.textures.mapsFor(material, index);
     if (!maps && look.construction !== 'smooth') this.bare = true;

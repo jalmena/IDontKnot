@@ -47,7 +47,7 @@ import {
 import { inLanguage, type LibraryKnot } from './library.ts';
 import { fed, fedByBight, laidByBight } from './feeding.ts';
 import { boundsOf, hungBelow, partShape, pointAt } from './parts.ts';
-import { timelineOf, type Timeline } from './playback.ts';
+import { moving, timelineOf, type Timeline } from './playback.ts';
 import { centredOn, fitOf, ropesOf, shownFrame, thingsOf, withThings } from './shape.ts';
 import { eased, entryAt, shapeAt, tighteningOf, windowAt } from './tightening.ts';
 import { Tying } from './Tying.tsx';
@@ -451,7 +451,7 @@ export function KnotPage({ knot }: Props) {
       <div className="lab__stage">
         <RopeView
           ropes={ropes}
-          moving={tightening !== null && amount > 0 && amount < 1}
+          moving={(tightening !== null && amount > 0 && amount < 1) || moving(state)}
           label={t(tied ? 'knot.view' : 'knot.tying.view', { name: title })}
           title={<h1 id="knot-title">{title}</h1>}
           corner={<RopeSelect value={material} onChange={setMaterial} />}

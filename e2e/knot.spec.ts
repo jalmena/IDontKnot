@@ -555,6 +555,10 @@ test('shows the single column tie round its column in Shibari, tied with the big
   await page.addInitScript(() => localStorage.setItem('idk.discipline', 'shibari'));
   await page.goto('/knots/single-column-tie');
   await expect(page.getByTestId('panel')).toHaveAttribute('data-checked', 'ok');
+  // long as it is, and given by many points, it is drawn by the rows it needs and no more: a rope that is
+  // drawn again many times a second while it is tied
+  await expect.poll(() => triangles(page)).toBeGreaterThan(1000);
+  expect(await triangles(page)).toBeLessThan(60_000);
   // only its knot is drawn tight, its turns staying round the column; and it is loosened again
   const tighten = page.getByTestId('tighten');
   await tighten.click();
