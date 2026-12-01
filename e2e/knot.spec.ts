@@ -7,6 +7,12 @@ const progress = (page: Page) => page.getByTestId('progress');
 const reached = async (page: Page) => Number(await progress(page).inputValue());
 const triangles = async (page: Page) => Number(await page.getByTestId('rope-canvas').getAttribute('data-triangles'));
 const steps = (page: Page) => page.getByTestId('steps');
+/** Where the top and the bottom of an element are, down the page. */
+const edgesOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return { top: Math.round(box.top + window.scrollY), bottom: Math.round(box.bottom + window.scrollY) };
+  });
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/knots/figure-eight');
@@ -244,11 +250,9 @@ test('shows a step done at once when the person has asked for less movement', as
 
 test('shows each knot, its panel and the row of knots on one screen of a laptop', async ({ page, viewport }) => {
   test.skip((viewport?.width ?? 0) < 900, 'on a narrow screen the panel goes under the view');
-  const edges = (selector: string) =>
-    page.locator(selector).evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      return { top: Math.round(box.top + window.scrollY), bottom: Math.round(box.bottom + window.scrollY) };
-    });
+  // fourteen pages, each with its rope drawn: it takes long with every other test running
+  test.slow();
+  const edges = (selector: string) => edgesOf(page, selector);
   // the figure-eight loop has the most steps, six: they scroll beside the view
   for (const knot of [
     'figure-eight',
@@ -488,6 +492,61 @@ test('shows the timber hitch round its post in Pioneering when asked, and draws 
   await expect(page.getByTestId('category')).toHaveText('Hitch');
   await page.getByRole('button', { name: 'Show the post' }).click();
   await expect(canvas).toHaveAttribute('data-objects', 'post');
+});
+
+test('shows the reef knot as two ropes in Nautical, one led round the bight of the other, and draws both tight', async ({
+  page,
+  viewport,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('idk.discipline', 'nautical'));
+  await page.goto('/knots/reef-knot');
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-checked', 'ok');
+  // with the parts of two ropes in its panel, it is still on one screen of a laptop, the row of knots under it
+  if ((viewport?.width ?? 0) >= 900) {
+    const [view, panel, row] = [
+      await edgesOf(page, '.rope-view'),
+      await edgesOf(page, '.panel'),
+      await edgesOf(page, '.shelf'),
+    ];
+    expect(panel).toEqual(view);
+    expect(row.top).toBeGreaterThan(panel.bottom);
+    expect(row.bottom).toBeLessThanOrEqual(viewport?.height ?? 0);
+  }
+  const canvas = page.getByTestId('rope-canvas');
+  await expect(canvas).toHaveAttribute('data-ropes', '2');
+  // each rope has its standing part and its tail
+  await expect(page.getByTestId('parts').getByRole('button')).toHaveText([
+    'Left standing part',
+    'Left tail',
+    'Right standing part',
+    'Right tail',
+  ]);
+  // the end of one is led in three steps; the other lies as a bight from the beginning
+  await expect(steps(page).getByRole('button')).toHaveCount(3);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await steps(page).getByRole('button').first().click();
+  await expect(canvas).toHaveAttribute('data-ropes', '2');
+  await page.getByRole('slider', { name: 'How far the end has come' }).fill('999');
+  // both ropes are drawn tight together, and loosened again
+  const tighten = page.getByTestId('tighten');
+  await tighten.click();
+  await expect(tighten).toHaveText('Loosen');
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-tightened', '1', { timeout: 30_000 });
+  await expect(canvas).toHaveAttribute('data-ropes', '2');
+  await tighten.click();
+  await expect(tighten).toHaveText('Tighten');
+  await page.getByRole('tab', { name: 'Use' }).click();
+  await expect(page.getByTestId('category')).toHaveText('Binding knot');
+  await expect(page.getByTestId('use')).toContainText('To tie the reef points round a sail');
+  await expect(page.getByTestId('cautions')).toContainText('It binds; it does not join.');
+  // its two ropes joined into one are the square knot: a trefoil and its mirror image
+  await page.getByRole('tab', { name: 'Mathematics' }).click();
+  await expect(page.getByTestId('crossings')).toHaveText('6');
+  await expect(page.getByTestId('jones-together')).toHaveAttribute(
+    'aria-label',
+    '−t^(-3) + t^(-2) − t^(-1) + 3 − t + t^2 − t^3',
+  );
+  await expect(page.getByTestId('jones-closure')).toHaveCount(0);
 });
 
 test('shows the single column tie round its column in Shibari, tied with the bight', async ({ page }) => {

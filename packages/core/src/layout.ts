@@ -1,7 +1,7 @@
 /**
- * Laying out a knot: from a drawing of one open rope in the plane, with how it passes at each crossing, to
- * the knot's document: the shape in space, the diagram that shape shows, the named parts of the rope and
- * the method that ties it, each placed by the crossings the rope meets along itself.
+ * Laying out a knot: from a drawing of one open rope in the plane, or of several, with how each passes at each
+ * crossing, to the knot's document: the shape in space, the diagram that shape shows, the named parts of the
+ * ropes and the method that ties it, each placed by the crossings a rope meets along itself.
  *
  * It is how the knots of the library are written. The drawing is the source; the document is made from it.
  */
@@ -16,6 +16,7 @@ import {
   type CurvePoint,
   type KnotDocument,
   type Part,
+  type SampledCurve,
 } from './document.ts';
 import { ropeEndsShareOneFace } from './embedding.ts';
 import { diagramFromGeometry, type Point3 } from './geometry.ts';
@@ -44,9 +45,20 @@ export interface LayoutThing {
  */
 const THING_STEP = 0.25;
 
+/** One rope of a drawing of several: what it is called, how thick it is, what its ends are, and its path. */
+export interface LayoutRope {
+  readonly id: string;
+  readonly radius?: number;
+  /** What each end of the rope is: `standing`, `working`, `tail`. */
+  readonly start?: string;
+  readonly end?: string;
+  readonly path: readonly LayoutPoint[];
+}
+
 export interface Layout {
   readonly id: string;
-  readonly rope: {
+  /** The rope of a knot of one rope, which `path` draws. */
+  readonly rope?: {
     readonly id?: string;
     readonly radius?: number;
     /** What each end of the rope is: `standing`, `working`, `tail`. */
@@ -62,10 +74,18 @@ export interface Layout {
   readonly things?: readonly LayoutThing[];
   /** The id of the frame that is made. */
   readonly frame?: string;
-  readonly path: readonly LayoutPoint[];
+  readonly path?: readonly LayoutPoint[];
+  /**
+   * The ropes of a knot of several, each with its own path, in place of `rope` and `path`, as the two that a
+   * reef knot joins. Crossings are counted along each rope: a place is on the rope its part or its method
+   * names, or on the first.
+   */
+  readonly ropes?: readonly LayoutRope[];
   readonly parts?: readonly {
     readonly id: string;
     readonly type: string;
+    /** The rope it is a part of, in a drawing of several: the first, where none is named. */
+    readonly rope?: string;
     readonly from: LayoutPlace;
     readonly to: LayoutPlace;
   }[];
@@ -82,6 +102,11 @@ export interface Layout {
   readonly method?: {
     readonly id: string;
     readonly by?: 'end' | 'bight';
+    /**
+     * The rope that is led, in a drawing of several: the first, where none is named. The others lie as they
+     * are drawn from the beginning, as the bight that the end of a reef knot is led round.
+     */
+    readonly rope?: string;
     /** How much of the rope is laid before the first step: from each end, when the bight leads. */
     readonly start: number;
     readonly steps: readonly {
@@ -97,11 +122,9 @@ export interface Layout {
 // written without a sign on nought, as JSON writes it
 const round = (value: number): number => Math.round(value * 1000) / 1000 || 0;
 
-/** The document of the knot a drawing shows. It is not checked here: `checkDocument` and `checkFrame` do that. */
-export function layOut(layout: Layout): KnotDocument {
-  const rope = layout.rope.id ?? 'rope';
-  const height = layout.height ?? 0.65;
-  const xyz = layout.path.map(([x, y, pass]): Point3 => [
+/** The curve through the points of a path, each with its material coordinate, and how long it is. */
+function curveOf(path: readonly LayoutPoint[], height: number): { curve: Curve; length: number } {
+  const xyz = path.map(([x, y, pass]): Point3 => [
     x,
     y,
     pass === 'over' ? height : pass === 'under' ? -height : (pass ?? 0),
@@ -122,11 +145,24 @@ export function layOut(layout: Layout): KnotDocument {
     }
     s = xyz.map((_, i) => round(along[i * SPAN_PIECES] as number));
   }
-  const length = s[s.length - 1] as number;
-  const curve: Curve = {
-    type: 'catmull-rom',
-    points: xyz.map((p, i): CurvePoint => [round(p[0]), round(p[1]), round(p[2]), s[i] as number]),
+  return {
+    curve: {
+      type: 'catmull-rom',
+      points: xyz.map((p, i): CurvePoint => [round(p[0]), round(p[1]), round(p[2]), s[i] as number]),
+    },
+    length: s[s.length - 1] as number,
   };
+}
+
+/** The document of the knot a drawing shows. It is not checked here: `checkDocument` and `checkFrame` do that. */
+export function layOut(layout: Layout): KnotDocument {
+  const drawn: readonly LayoutRope[] =
+    layout.ropes ??
+    (layout.rope && layout.path ? [{ ...layout.rope, id: layout.rope.id ?? 'rope', path: layout.path }] : []);
+  const [first] = drawn;
+  if (!first) throw new Error(`"${layout.id}" draws no rope`);
+  const height = layout.height ?? 0.65;
+  const ropes = drawn.map((rope) => ({ rope, ...curveOf(rope.path, height) }));
 
   // what the rope is tied round, as straight rigid components, their axes written as polylines
   const things = (layout.things ?? []).map((thing) => {
@@ -140,10 +176,10 @@ export function layOut(layout: Layout): KnotDocument {
     return { thing, length: round(long), curve: { type: 'polyline', points } as Curve };
   });
 
-  // the diagram is read from the shape, and each crossing the rope meets is placed along the rope
-  const sampled = sampleCurve(curve, false);
+  // the diagram is read from the shape, and each crossing a rope meets is placed along that rope
+  const sampled = ropes.map(({ curve }) => sampleCurve(curve, false));
   const { diagram, visits } = diagramFromGeometry([
-    { id: rope, closed: false, points: sampled.points },
+    ...ropes.map(({ rope }, k) => ({ id: rope.id, closed: false, points: (sampled[k] as SampledCurve).points })),
     ...things.map(({ thing, curve: axis }) => ({
       id: thing.id,
       kind: 'rigid' as const,
@@ -151,27 +187,38 @@ export function layOut(layout: Layout): KnotDocument {
       points: axis.points.map(([x, y, z]): Point3 => [x, y, z]),
     })),
   ]);
-  const met = (visits[rope] ?? []).map((visit) => {
-    const i = Math.floor(visit.at);
-    const [a, b] = [sampled.s[i] as number, sampled.s[i + 1] ?? (sampled.s[i] as number)];
-    return a + (visit.at - i) * (b - a);
-  });
-  const place = (where: LayoutPlace): number => {
+  const met = new Map(
+    ropes.map(({ rope }, k) => {
+      const { s } = sampled[k] as SampledCurve;
+      return [
+        rope.id,
+        (visits[rope.id] ?? []).map((visit) => {
+          const i = Math.floor(visit.at);
+          const [a, b] = [s[i] as number, s[i + 1] ?? (s[i] as number)];
+          return a + (visit.at - i) * (b - a);
+        }),
+      ] as const;
+    }),
+  );
+  const place = (where: LayoutPlace, on: string = first.id): number => {
+    const length = ropes.find(({ rope }) => rope.id === on)?.length;
+    const along = met.get(on);
+    if (length === undefined || !along) throw new Error(`"${layout.id}" has no rope "${on}"`);
     if (where === 'start') return 0;
     if (where === 'end') return length;
     if (where === 'middle') return round(length / 2);
-    const at = met[where.visit - 1];
+    const at = along[where.visit - 1];
     if (at === undefined)
-      throw new Error(`"${layout.id}" meets ${met.length} crossings: there is no crossing ${where.visit}`);
+      throw new Error(`"${layout.id}" meets ${along.length} crossings: there is no crossing ${where.visit}`);
     return round(at + (where.by ?? 0));
   };
 
   const frame = layout.frame ?? 'dressed';
   const parts: Part[] = (layout.parts ?? []).map((part) => ({
     id: part.id,
-    component: rope,
-    from: place(part.from),
-    to: place(part.to),
+    component: part.rope ?? first.id,
+    from: place(part.from, part.rope),
+    to: place(part.to, part.rope),
     type: part.type,
   }));
   const document: KnotDocument = {
@@ -179,14 +226,14 @@ export function layOut(layout: Layout): KnotDocument {
     formatVersion: KNOT_FORMAT_VERSION,
     id: layout.id,
     components: [
-      {
-        id: rope,
-        kind: 'rope',
+      ...ropes.map(({ rope, length }) => ({
+        id: rope.id,
+        kind: 'rope' as const,
         closed: false,
-        radius: layout.rope.radius ?? 0.5,
+        radius: rope.radius ?? 0.5,
         length,
-        ends: { start: { role: layout.rope.start ?? 'standing' }, end: { role: layout.rope.end ?? 'tail' } },
-      },
+        ends: { start: { role: rope.start ?? 'standing' }, end: { role: rope.end ?? 'tail' } },
+      })),
       ...things.map(({ thing, length: long }) => ({
         id: thing.id,
         kind: 'rigid' as const,
@@ -207,7 +254,10 @@ export function layOut(layout: Layout): KnotDocument {
         {
           id: frame,
           realises: 'topology',
-          curves: { [rope]: curve, ...Object.fromEntries(things.map(({ thing, curve: axis }) => [thing.id, axis])) },
+          curves: {
+            ...Object.fromEntries(ropes.map(({ rope, curve }) => [rope.id, curve])),
+            ...Object.fromEntries(things.map(({ thing, curve: axis }) => [thing.id, axis])),
+          },
         },
       ],
     },
@@ -215,13 +265,14 @@ export function layOut(layout: Layout): KnotDocument {
   if (!layout.method) return document;
 
   // each step of the method leaves the diagram that the shape shows when the end, or the bight, has come that far
+  const led = layout.method.rope ?? first.id;
   const steps: Step[] = [];
   for (const step of layout.method.steps) {
-    const to = place(step.to);
+    const to = place(step.to, led);
     const told: Omit<Step, 'result'> = {
       id: step.id,
       op: step.op,
-      actor: [rope, layout.method.by ?? 'end'],
+      actor: [led, layout.method.by ?? 'end'],
       ...(step.pass ? { pass: step.pass } : {}),
       ...(step.passes ? { passes: step.passes } : {}),
       to,

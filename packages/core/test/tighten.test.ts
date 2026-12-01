@@ -335,3 +335,42 @@ describe('a knot drawn tight by its standing part alone', () => {
     expect(endTight).toBeGreaterThan(end + 1);
   });
 });
+
+describe('several ropes tied together', () => {
+  const reef = read('../../../content/knots/reef-knot/knot.json') as KnotDocument;
+  const tied = reef.geometry?.frames[0] as Frame;
+  // drawn only a little, which is soon done: the whole of it is what the library holds, and is compared there
+  const few = tighteningFrames(reef, tied, { draw: 0, closings: 0, keep: 2 });
+
+  it('are drawn tight together: every frame has a curve for each rope, and keeps the rules', () => {
+    expect(few.length).toBeGreaterThanOrEqual(3);
+    expect(few.at(-1)?.id).toBe(TIGHT_FRAME);
+    const document = { ...reef, geometry: { frames: [tied, ...few] } };
+    for (const frame of few) {
+      expect(Object.keys(frame.curves)).toEqual(['left', 'right']);
+      expect(checkFrame(document, frame).filter((issue) => issue.level === 'error')).toEqual([]);
+    }
+  });
+
+  it('keeps each rope as long as it is, and draws neither end of it into the knot', () => {
+    const tight = framePolylines({ ...reef, geometry: { frames: [tied, ...few] } }, few.at(-1) as Frame);
+    const loose = framePolylines(reef, tied);
+    tight.forEach((rope, which) => {
+      const long = rope.points.slice(1).reduce((sum, point, i) => sum + between(point, rope.points[i] as Point3), 0);
+      expect(long / (reef.components[which]?.length ?? 0)).toBeGreaterThan(0.99);
+      expect(long / (reef.components[which]?.length ?? 0)).toBeLessThan(1.01);
+      // both its ends are further from the middle of the knot than they were tied
+      for (const end of [0, -1]) {
+        const [was, now] = [loose[which]?.points.at(end) as Point3, rope.points.at(end) as Point3];
+        expect(Math.abs(now[0])).toBeGreaterThan(Math.abs(was[0]) + 1);
+      }
+    });
+  });
+
+  it('are not drawn tight where one is thicker than another, nor where one is closed', () => {
+    const [left, right] = reef.components;
+    if (!left || !right) throw new Error('the reef knot has two ropes');
+    expect(tighteningFrames({ ...reef, components: [left, { ...right, radius: 0.3 }] }, tied)).toEqual([]);
+    expect(tighteningFrames({ ...reef, components: [left, { ...right, closed: true }] }, tied)).toEqual([]);
+  });
+});

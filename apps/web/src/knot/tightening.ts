@@ -1,7 +1,7 @@
 /**
- * A knot being tightened, as the views need it: the shapes its rope passes through, sampled at the same
- * places along the rope so that one can be turned into the next point for point, and what the view takes
- * in at each. Pure: it knows nothing about the views or the clock.
+ * A knot being tightened, as the views need it: the shapes its rope passes through, or its ropes, sampled at
+ * the same places along each rope so that one can be turned into the next point for point, and what the view
+ * takes in at each. Pure: it knows nothing about the views or the clock.
  */
 import {
   diagramFromGeometry,
@@ -14,18 +14,21 @@ import {
 import { pointAt } from './parts.ts';
 
 export interface Tightening {
-  /** The component that is tightened. */
-  readonly rope: string;
+  /** The components that are tightened: one rope, or several that are drawn tight together. */
+  readonly ropes: readonly string[];
   /**
    * The shapes of the rope, from the one it is tied in to the tightest, each given at the same places of
    * the knot: as many points between one crossing the rope meets and the next, in every shape. A point of
    * one shape and the same point of the next are then the same place of the knot, and not the same rope:
-   * as a knot tightens its rope slides through it, and a point of the rope goes a long way round.
+   * as a knot tightens its rope slides through it, and a point of the rope goes a long way round. Of
+   * several ropes, the points of one after those of another.
    */
   readonly shapes: readonly (readonly Point3[])[];
-  /** How many stretches of equal length a shape is drawn in. */
-  readonly count: number;
-  /** Where along the rope each shape meets its first crossing: where its standing part comes into the knot. */
+  /** Which points of a shape are of each rope: from which to which. */
+  readonly ranges: readonly (readonly [first: number, last: number])[];
+  /** How many stretches of equal length each rope is drawn in. */
+  readonly counts: readonly number[];
+  /** Where along the first rope each shape meets its first crossing: where its standing part comes into the knot. */
   readonly entries: readonly number[];
   /** What the view takes in at each shape: the knot, and a little of the rope at each side of it. */
   readonly windows: readonly Window[];
@@ -58,7 +61,7 @@ const SLOWEST = 1.6;
 /** What has been worked out for each document: working it out takes a moment for a knot with many shapes. */
 const known = new WeakMap<KnotDocument, Tightening | null>();
 
-/** How a knot of one rope is tightened, if its document says. */
+/** How a knot is tightened, if its document says. */
 export function tighteningOf(document: KnotDocument): Tightening | null {
   if (!known.has(document)) known.set(document, work(document));
   return known.get(document) ?? null;
@@ -78,61 +81,93 @@ function forCrossings(curve: FrameCurve): FrameCurve {
 function work(document: KnotDocument): Tightening | null {
   const ids = document.geometry?.tightening ?? [];
   const frames = ids.flatMap((id) => document.geometry?.frames.filter((frame) => frame.id === id) ?? []);
-  // one rope, and maybe things it is tied round, which stay where they are
+  // its ropes, and maybe things they are tied round, which stay where they are
   const ropes = document.components.filter((each) => each.kind === 'rope');
   const [component] = ropes;
-  if (frames.length < 2 || frames.length !== ids.length || ropes.length !== 1 || !component?.length) return null;
-  const length = component.length;
+  if (frames.length < 2 || frames.length !== ids.length || !component || ropes.some((each) => !each.length)) {
+    return null;
+  }
+  const lengths = ropes.map((each) => each.length as number);
   const d = 2 * (component.radius ?? 0.5);
-  const count = Math.round(length / (STEP * d));
-  const curves = frames.flatMap((frame) =>
-    framePolylines(document, frame).filter((curve) => curve.id === component.id),
-  );
-  if (curves.length !== frames.length) return null;
+  const counts = lengths.map((length) => Math.round(length / (STEP * d)));
+  // each shape, rope by rope
+  const curves = frames.map((frame) => {
+    const all = framePolylines(document, frame);
+    return ropes.flatMap((each) => all.filter((curve) => curve.id === each.id));
+  });
+  if (curves.some((each) => each.length !== ropes.length)) return null;
 
-  // where along the rope each shape meets its crossings: the places of the knot that every shape has
-  const met = curves.map((full: FrameCurve): number[] | null => {
-    const curve = forCrossings(full);
-    const { visits, issues } = diagramFromGeometry([curve]);
+  // where along each rope each shape meets its crossings: the places of the knot that every shape has
+  const met = curves.map((full): number[][] | null => {
+    const cut = full.map(forCrossings);
+    const { visits, issues } = diagramFromGeometry(cut);
     if (issues.length > 0) return null;
-    const along = (visits[curve.id] ?? []).map(({ at }) => {
-      const i = Math.min(Math.floor(at), curve.s.length - 2);
-      return (curve.s[i] as number) + (at - i) * ((curve.s[i + 1] as number) - (curve.s[i] as number));
+    return cut.map((curve, which) => {
+      const along = (visits[curve.id] ?? []).map(({ at }) => {
+        const i = Math.min(Math.floor(at), curve.s.length - 2);
+        return (curve.s[i] as number) + (at - i) * ((curve.s[i + 1] as number) - (curve.s[i] as number));
+      });
+      return [0, ...along, lengths[which] as number];
     });
-    return [0, ...along, length];
   });
-  // shapes that do not all meet the same crossings can only be matched by the rope itself
-  const alike = met.every((marks) => marks !== null && marks.length === met[0]?.length);
-  const marks = met.map((each) => (alike && each ? each : [0, length]));
-  const stretches = (marks[0] as number[]).length - 1;
-  const points = Array.from({ length: stretches }, (_, j) =>
-    Math.max(
-      2,
-      Math.ceil(Math.max(...marks.map((each) => (each[j + 1] as number) - (each[j] as number))) / (STEP * d)),
-    ),
+  // shapes that do not all meet the same crossings can only be matched by the ropes themselves
+  const alike = met.every(
+    (marks) => marks !== null && marks.every((each, which) => each.length === met[0]?.[which]?.length),
   );
-  const shapes = curves.map((curve: FrameCurve, which) => {
-    const each = marks[which] as number[];
-    const shape: Point3[] = [];
-    for (let j = 0; j < stretches; j++) {
-      const [from, to] = [each[j] as number, each[j + 1] as number];
-      for (let i = 0; i < (points[j] as number); i++)
-        shape.push(pointAt(curve, from + ((to - from) * i) / (points[j] as number)));
-    }
-    shape.push(pointAt(curve, length));
-    return shape;
+  const marks = met.map((each) => (alike && each ? each : lengths.map((length) => [0, length])));
+  // how many points each rope is given between one of its places and the next
+  const points = ropes.map((_, which) => {
+    const stretches = ((marks[0] as number[][])[which] as number[]).length - 1;
+    return Array.from({ length: stretches }, (_, j) =>
+      Math.max(
+        2,
+        Math.ceil(
+          Math.max(
+            ...marks.map(
+              (each) => ((each[which] as number[])[j + 1] as number) - ((each[which] as number[])[j] as number),
+            ),
+          ) /
+            (STEP * d),
+        ),
+      ),
+    );
   });
+  const ranges: (readonly [number, number])[] = [];
+  for (const each of points) {
+    const first = ranges.length > 0 ? (ranges[ranges.length - 1] as readonly [number, number])[1] + 1 : 0;
+    ranges.push([first, first + each.reduce((sum, count) => sum + count, 0)]);
+  }
+  const shapes = curves.map((full, shown) =>
+    full.flatMap((curve, which) => {
+      const [each, many] = [(marks[shown] as number[][])[which] as number[], points[which] as number[]];
+      const shape: Point3[] = [];
+      for (let j = 0; j < many.length; j++) {
+        const [from, to] = [each[j] as number, each[j + 1] as number];
+        for (let i = 0; i < (many[j] as number); i++)
+          shape.push(pointAt(curve, from + ((to - from) * i) / (many[j] as number)));
+      }
+      shape.push(pointAt(curve, lengths[which] as number));
+      return shape;
+    }),
+  );
   const beside = Math.round(BESIDE / STEP);
   // the bight of a rope that has no eye, where it runs on out of the knot, as a tie's does, is left out of what
   // the view takes in as its ends are
+  const [length] = lengths as [number];
   const parts = (document.parts ?? []).filter((part) => part.component === component.id);
   const runsOn =
+    ropes.length === 1 &&
     !parts.some((part) => part.type === 'eye') &&
     parts.some((part) => part.type === 'bight' && Math.abs(part.to - length / 2) < STEP * d);
   const windows: Window[] = [];
   shapes.forEach((shape, which) => {
-    const even = evenly(shape, count);
-    const own = windowOf(which === 0 ? even : knotOf(runsOn ? withoutTail(even, beside) : even, beside), d / 2);
+    const even = ranges.map(([first, last], rope) => evenly(shape.slice(first, last + 1), counts[rope] as number));
+    const own = windowOf(
+      which === 0
+        ? even.flat()
+        : even.flatMap((each) => [...knotOf(runsOn ? withoutTail(each, beside) : each, beside)]),
+      d / 2,
+    );
     const before = windows[which - 1];
     // the view only closes in as the knot is tightened: drawn by its ends, a knot may grow a little longer
     // for a while before it closes further
@@ -142,24 +177,26 @@ function work(document: KnotDocument): Tightening | null {
         : { ...own, width: Math.min(own.width, before.width), height: Math.min(own.height, before.height) },
     );
   });
-  const entries = marks.map((each) => (each.length > 2 ? (each[1] as number) : 0));
+  const entries = marks.map(([each]) => (each && each.length > 2 ? (each[1] as number) : 0));
   // how much rope the knot sweeps across from one shape to the next, as it changes: sliding along itself
   // changes nothing that is seen
   let swept = 0;
   for (let k = 1; k < shapes.length; k++) {
     const [was, now] = [shapes[k - 1] as Point3[], shapes[k] as Point3[]];
-    for (let i = 1; i < now.length - 1; i++) {
-      const [a, b] = [now[i - 1] as Point3, now[i + 1] as Point3];
-      const tangent = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
-      const long = Math.hypot(...tangent) || 1;
-      const moved = [0, 1, 2].map((c) => (now[i] as Point3)[c]! - (was[i] as Point3)[c]!) as [number, number, number];
-      const along = (moved[0] * tangent[0] + moved[1] * tangent[1] + moved[2] * tangent[2]) / long;
-      const across = Math.hypot(...moved.map((value, c) => value - (tangent[c]! / long) * along));
-      swept += (across * long) / 2 / (d * d);
+    for (const [first, last] of ranges) {
+      for (let i = first + 1; i < last; i++) {
+        const [a, b] = [now[i - 1] as Point3, now[i + 1] as Point3];
+        const tangent = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+        const long = Math.hypot(...tangent) || 1;
+        const moved = [0, 1, 2].map((c) => (now[i] as Point3)[c]! - (was[i] as Point3)[c]!) as [number, number, number];
+        const along = (moved[0] * tangent[0] + moved[1] * tangent[1] + moved[2] * tangent[2]) / long;
+        const across = Math.hypot(...moved.map((value, c) => value - (tangent[c]! / long) * along));
+        swept += (across * long) / 2 / (d * d);
+      }
     }
   }
   const seconds = SECONDS * Math.min(Math.max(Math.sqrt(swept / SWEPT), 1), SLOWEST);
-  return { rope: component.id, shapes, count, windows, entries, seconds, diameter: d };
+  return { ropes: ropes.map((each) => each.id), shapes, ranges, counts, windows, entries, seconds, diameter: d };
 }
 
 /** The same curve as so many stretches of equal length. */
@@ -273,11 +310,11 @@ function place(tightening: Tightening, amount: number): [from: number, to: numbe
 }
 
 /**
- * The shape of the rope when the knot is tightened by `amount`, from 0 (as it was tied) to 1 (tight), as
+ * The shape of each rope when the knot is tightened by `amount`, from 0 (as it was tied) to 1 (tight), as
  * points at equal distances along the rope. It passes through every shape of the tightening, and between
  * two of them goes smoothly: without a start or a stop at each.
  */
-export function shapeAt(tightening: Tightening, amount: number): Point3[] {
+export function shapeAt(tightening: Tightening, amount: number): Point3[][] {
   const [from, to, t] = place(tightening, amount);
   const { shapes } = tightening;
   const [before, a, b, after] = [
@@ -297,8 +334,10 @@ export function shapeAt(tightening: Tightening, amount: number): Point3[] {
       through(p0[2], point[2], p2[2], p3[2]),
     ];
   });
-  keptApart(points, a, b, t, tightening.diameter);
-  return evenly(points, tightening.count);
+  keptApart(points, a, b, t, tightening.diameter, tightening.ranges);
+  return tightening.ranges.map(([first, last], which) =>
+    evenly(points.slice(first, last + 1), tightening.counts[which] as number),
+  );
 }
 
 /**
@@ -318,11 +357,21 @@ const MOST_PASSES = 12;
  * Keeps the rope from passing through itself between two shapes: each shape keeps the rope out of itself,
  * but a point going straight from its place in one to its place in the next may go through another strand.
  * Two places of the rope that come too near are moved apart, along the way they lie apart in the two shapes
- * either side, so that each stays on the side of the other it is on in both. Changes `points`.
+ * either side, so that each stays on the side of the other it is on in both. Changes `points`. `ranges` says
+ * which points are of each rope, of several: a rope is kept out of the others as out of itself.
  */
-function keptApart(points: Point3[], a: readonly Point3[], b: readonly Point3[], t: number, d: number): void {
+function keptApart(
+  points: Point3[],
+  a: readonly Point3[],
+  b: readonly Point3[],
+  t: number,
+  d: number,
+  ranges: readonly (readonly [first: number, last: number])[],
+): void {
   const n = points.length;
   if (n < 3) return;
+  const ropeOf = new Int32Array(n);
+  ranges.forEach(([first, last], which) => ropeOf.fill(which, first, last + 1));
   const least = NEAREST * d;
   const step = Math.hypot(...[0, 1, 2].map((c) => (points[1] as Point3)[c]! - (points[0] as Point3)[c]!)) || d;
   // nearer than this along the rope, two places are neighbours, and may be as near as they like
@@ -382,7 +431,8 @@ function keptApart(points: Point3[], a: readonly Point3[], b: readonly Point3[],
               j >= 0;
               j = next[j] as number
             ) {
-              if (j < i + neighbours) continue;
+              // each pair once; and of one rope, only places that are not neighbours along it
+              if (j <= i || (j < i + neighbours && ropeOf[j] === ropeOf[i])) continue;
               const [p, q] = [points[i] as Point3, points[j] as Point3];
               const now = [q[0] - p[0], q[1] - p[1], q[2] - p[2]] as const;
               // plainly too far, told without a root; and then exactly
@@ -436,7 +486,7 @@ export function eased(time: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Where the standing part comes into the knot when it is tightened by `amount`, along the rope. */
+/** Where the standing part of the first rope comes into the knot when it is tightened by `amount`, along the rope. */
 export function entryAt(tightening: Tightening, amount: number): number {
   const [from, to, t] = place(tightening, amount);
   const [a, b] = [tightening.entries[from] as number, tightening.entries[to] as number];

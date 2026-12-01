@@ -74,13 +74,17 @@
     },
     "facts": {
       "alternating": "La cuerda pasa por encima y por debajo alternativamente",
+      "alternatingEach": "Cada cuerda pasa por encima y por debajo alternativamente",
+      "codeEach": "Cruces que encuentra cada cuerda",
       "endsOutside": "Los dos extremos quedan fuera del nudo",
+      "endsOutsideAll": "Todos los extremos quedan fuera del nudo",
       "closure": "Polinomio de Jones, uniendo los dos extremos",
       "unsound": "La forma en el espacio incumple una regla. Es un defecto: por favor, comunícalo.",
       "joined": {
         "over": "Polinomio de Jones, uniendo los extremos por encima de todo el nudo",
         "under": "Polinomio de Jones, uniendo los extremos por debajo de todo el nudo",
-        "alone": "Polinomio de Jones de la cuerda sola, con los dos extremos unidos"
+        "alone": "Polinomio de Jones de la cuerda sola, con los dos extremos unidos",
+        "together": "Polinomio de Jones, uniendo las dos cuerdas en una: firme con firme y chicote con chicote"
       }
     },
     "tabs": {
