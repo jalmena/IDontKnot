@@ -119,13 +119,14 @@ export function RopeView({
   }, [objects]);
 
   useEffect(() => {
+    viewport.current?.emphasise(emphasis, drawn.current === ropes);
+  }, [emphasis]);
+
+  // and once more when they come to rest, as they are: a rope that has stopped is drawn in full
+  useEffect(() => {
     viewport.current?.setRopes(ropes, moving);
     drawn.current = ropes;
-  }, [ropes]);
-
-  useEffect(() => {
-    viewport.current?.emphasise(emphasis);
-  }, [emphasis]);
+  }, [ropes, moving]);
 
   useEffect(() => {
     viewport.current?.setReach(reach);

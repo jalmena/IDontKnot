@@ -71,6 +71,41 @@ export function resample(points: readonly Point3[], closed: boolean, spacing: nu
   return out;
 }
 
+/**
+ * The same curve by fewer of its points, where it is given by more of them than a drawing of it needs: of points
+ * nearer each other than `spacing`, those are kept that leave them about that far apart, and no further. Points
+ * further apart than that are all kept, and so are both ends of an open curve.
+ */
+export function thinned(points: readonly Point3[], closed: boolean, spacing: number): Point3[] {
+  const n = points.length;
+  if (n < 3 || !(spacing > 0)) return [...points];
+  const out: Point3[] = [points[0]!];
+  // the last point kept, and how far along the curve the walk has come since
+  let [kept, run] = [0, 0];
+  for (let i = 1; i < n; i++) {
+    const step = distance(points[i - 1]!, points[i]!);
+    // this point would be too far from the last one kept: the one before it is kept
+    if (run + step > spacing && kept < i - 1) {
+      out.push(points[i - 1]!);
+      [kept, run] = [i - 1, 0];
+    }
+    run += step;
+    if (run > spacing) {
+      out.push(points[i]!);
+      [kept, run] = [i, 0];
+    }
+  }
+  // what is left before the end: a last bit much shorter than the rest would be a kink in a curve drawn through
+  // the points, so the point before it gives way
+  if (closed) {
+    if (run + distance(points[n - 1]!, points[0]!) < spacing / 2 && out.length > 2) out.pop();
+  } else if (kept < n - 1) {
+    if (run < spacing / 2 && out.length > 1) out.pop();
+    out.push(points[n - 1]!);
+  }
+  return out;
+}
+
 export interface Frames {
   readonly tangents: Vec[];
   readonly normals: Vec[];
