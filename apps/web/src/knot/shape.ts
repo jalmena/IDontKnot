@@ -3,7 +3,15 @@
 import type { Frame, FrameCurve, KnotDocument } from '@idontknot/core';
 import type { RopeMaterialId } from '../viewer/materials.ts';
 import type { Fit, RopeSpec } from '../viewer/RopeViewport.ts';
-import { PLATE_HALF, PLATE_THICKNESS, POST_RADIUS, RING_BAR, RING_RADIUS, type SceneObject } from '../viewer/things.ts';
+import {
+  BUNDLE_HALF,
+  PLATE_HALF,
+  PLATE_THICKNESS,
+  POST_RADIUS,
+  RING_BAR,
+  RING_RADIUS,
+  type SceneObject,
+} from '../viewer/things.ts';
 import { boundsOf } from './parts.ts';
 
 /** The shape a knot is shown in: the one its method of tying is told on, or else its first. */
@@ -102,8 +110,12 @@ export function withThings(fit: Fit, things: readonly SceneObject[]): Fit {
         : thing.kind === 'ring'
           ? // a ring is seen as far across as its plane is turned towards the eye
             [ring * Math.sqrt(1 - ax * ax), ring * Math.sqrt(1 - ay * ay)]
-          : // a post stands on past the top and the bottom of the view: only its width is framed
-            [(thing.radius ?? POST_RADIUS) + 0.3, 0];
+          : thing.kind === 'bundle'
+            ? // a bundle that says how long it is is framed whole; one that does not lies on past the top and
+              // the bottom of the view, as a post stands
+              [(thing.half ?? BUNDLE_HALF) + 0.3, thing.length ? thing.length / 2 + 0.3 : 0]
+            : // a post stands on past the top and the bottom of the view: only its width is framed
+              [(thing.radius ?? POST_RADIUS) + 0.3, 0];
     minX = Math.min(minX, thing.at[0] - (half[0] as number) * thing.scale);
     maxX = Math.max(maxX, thing.at[0] + (half[0] as number) * thing.scale);
     minY = Math.min(minY, thing.at[1] - (half[1] as number) * thing.scale);

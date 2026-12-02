@@ -36,10 +36,12 @@ import { KnotFacts, type Facts } from './KnotFacts.tsx';
 import { KnotUse } from './KnotUse.tsx';
 import {
   aroundPost,
+  bundleFor,
   lengthened,
   plateFor,
   postFor,
   ringFor,
+  roundBundle,
   strandsFor,
   towardsPlate,
   type RopeShape,
@@ -77,6 +79,16 @@ const CLOSEST = 0.7;
 /** How far a standing part runs on beyond the plate it passes through, in rope diameters. */
 const STANDING_BEYOND = 4;
 
+/** How thick a rope of a document is: its radius. */
+const radiusOf = (document: KnotDocument, id: string): number =>
+  document.components.find((component) => component.id === id)?.radius ?? 0.5;
+/** How low the lowest of these ropes comes: the underside of it. */
+const lowestOf = (ropes: readonly RopeShape[]): number =>
+  ropes.reduce(
+    (low, rope) => rope.points.reduce((least, point) => Math.min(least, point[2] - rope.radius), low),
+    Infinity,
+  );
+
 /** Whether the Jones polynomial of a diagram can be computed: the state sum takes so many crossings at most. */
 const computable = (diagram: Diagram): boolean => diagram.crossings.length <= MAX_CROSSINGS_FOR_STATE_SUM;
 
@@ -104,10 +116,13 @@ function closuresOf(document: KnotDocument, curves: readonly FrameCurve[], diagr
         !other.closed &&
         one.ends?.start?.role === other.ends?.start?.role &&
         one.ends?.end?.role === other.ends?.end?.role;
+      if (!same) return [];
       const joined = joinComponents(diagram, [{ component: one.id }, { component: other.id, reversed: true }]);
-      return same && isPlanar(joined) && computable(joined)
-        ? [{ side: 'together', value: jonesPolynomial(joined) }]
-        : [];
+      if (isPlanar(joined)) return computable(joined) ? [{ side: 'together', value: jonesPolynomial(joined) }] : [];
+      // or, where their ends lie the other way about, as a carrick bend's do, each rope's end to the other's
+      // start: its tail to the other's standing part
+      const onward = joinComponents(diagram, [{ component: one.id }, { component: other.id }]);
+      return isPlanar(onward) && computable(onward) ? [{ side: 'onward', value: jonesPolynomial(onward) }] : [];
     }
     return computable(diagram) ? [{ side: 'outside', value: jonesPolynomial(closeOpenComponents(diagram)) }] : [];
   }
@@ -181,13 +196,23 @@ export function KnotPage({ knot }: Props) {
     const [curve] = curves;
     return curve ? { points: curve.points, s: curve.s, radius: ropeRadius } : null;
   }, [curves, ropeRadius]);
+  // every rope of the knot as it is tied, each as thick as it is
+  const tiedShapes = useMemo<readonly RopeShape[]>(
+    () =>
+      curves
+        .filter((curve) => curve.kind !== 'rigid')
+        .map((curve) => ({ points: curve.points, s: curve.s, radius: radiusOf(document, curve.id) })),
+    [curves, document],
+  );
   const shownWith = useMemo<readonly SceneObject[]>(() => {
     if (!placed || !tiedShape) return NO_THINGS;
+    // a binding is shown round what it binds: a furled sail, or a bundle
+    if (thing === 'bundle' || thing === 'sail') return [bundleFor(tiedShapes, thing)];
     if (thing === 'plate') return [plateFor(tiedShape)];
     if (thing === 'post' && eyePart) return [postFor(tiedShape, [eyePart.from, eyePart.to])];
     if (thing === 'ring' && eyePart) return [ringFor(tiedShape, [eyePart.from, eyePart.to])];
     return NO_THINGS;
-  }, [placed, thing, tiedShape, eyePart]);
+  }, [placed, thing, tiedShape, tiedShapes, eyePart]);
   // shown only when asked for, in the Use tab: a knot tied round a thing is shown round its own, as drawn
   // or, for a knot that joins one rope to the next, the strands of the other rope where its post stands
   const otherRope = useMemo(
@@ -208,10 +233,10 @@ export function KnotPage({ knot }: Props) {
       return {
         points,
         s: points.map((_, k) => (k * (long ?? ropeLength)) / (points.length - 1)),
-        radius: ropeRadius,
+        radius: radiusOf(document, tightening.ropes[which] ?? ''),
       };
     });
-  }, [tightening, amount, document, ropeLength, ropeRadius]);
+  }, [tightening, amount, document, ropeLength]);
   // a knot shown against a thing is a knot of one rope
   const pulledShape = pulledShapes?.[0] ?? null;
   // how far the tightened rope is moved: so that it rests against the plate, or its eye stays round the post
@@ -219,17 +244,23 @@ export function KnotPage({ knot }: Props) {
     // the rope is moved only against a thing it is shown with: round one it is tied round, it is drawn tight
     const [held] = shownWith;
     if (!held || !pulledShape || !tiedShape || !tightening) return STILL;
+    // a knot that binds a bundle is drawn down onto it: its lowest rope stays on the bundle's top
+    if (held.kind === 'bundle') return [0, 0, lowestOf(tiedShapes) - lowestOf(pulledShapes ?? NOTHING)];
     if (held.kind === 'plate') {
       const entry = entryAt(tightening, eased(amount));
       return towardsPlate(held, tiedShape, tightening.entries[0] ?? 0, pulledShape, entry);
     }
     return eyePart ? aroundPost(tiedShape, pulledShape, [eyePart.from, eyePart.to]) : STILL;
-  }, [shownWith, pulledShape, tiedShape, tightening, amount, eyePart]);
+  }, [shownWith, pulledShape, pulledShapes, tiedShape, tiedShapes, tightening, amount, eyePart]);
   // a standing part through a plate runs on beyond it
   const lengthen = shownWith[0]?.kind === 'plate' ? STANDING_BEYOND * 2 * ropeRadius : 0;
+  // and the standing part of each rope of a binding goes on round the bundle it binds
+  const bundle = shownWith[0]?.kind === 'bundle' ? shownWith[0] : null;
   // a knot that is being tightened, or is tight, is drawn in the shape it has come to; one that is being
   // tied, with its rope fed along the way of the knot from its standing part as its end is led
-  const ropes = useMemo(() => {
+  const { ropes, bound } = useMemo(() => {
+    // how each rope was led round a bundle: what was added before it, and from where along it it is kept
+    const bound: ({ before: number; cut: number } | undefined)[] = [];
     const shaped = (curve: FrameCurve, index: number): FrameCurve => {
       let shape: RopeShape = { points: curve.points, s: curve.s, radius: ropeRadius };
       const pulled = pulledShapes?.[tightening?.ropes.indexOf(curve.id) ?? -1];
@@ -245,6 +276,11 @@ export function KnotPage({ knot }: Props) {
         shape = { points: laid.points, s: laid.s, radius: ropeRadius };
       }
       if (lengthen > 0 && index === 0) shape = lengthened(shape, lengthen);
+      if (bundle && curve.kind !== 'rigid') {
+        const round = roundBundle({ ...shape, radius: radiusOf(document, curve.id) }, bundle);
+        bound[index] = { before: round.before, cut: round.cut };
+        shape = round;
+      }
       return { ...curve, points: shape.points, s: shape.s };
     };
     const own = ropesOf(document, curves.map(shaped), material);
@@ -252,7 +288,7 @@ export function KnotPage({ knot }: Props) {
     const other = otherRope
       ? ropesOf(document, otherRope, material).map((spec) => ({ ...spec, index: own.length }))
       : [];
-    return [...own, ...other];
+    return { ropes: [...own, ...other], bound };
   }, [
     document,
     curves,
@@ -266,6 +302,7 @@ export function KnotPage({ knot }: Props) {
     length,
     bight,
     lengthen,
+    bundle,
     ropeRadius,
     otherRope,
   ]);
@@ -340,14 +377,23 @@ export function KnotPage({ knot }: Props) {
     // and the rope drawn on before its start, beyond a plate, is not part of anything
     const before = lengthen / (length + lengthen);
     const onto = (at: number): number => before + at * (1 - before);
+    // nor is the rope that goes on round a bundle: a part is where it lies along the rope as it is drawn then
+    const round = (of: number, at: number): number => {
+      const led = bound[of];
+      const long = document.components.find((component) => component.id === curves[of]?.id)?.length;
+      if (!led || !long) return at;
+      const along = at * long;
+      const drawn = along > led.cut ? led.before + along - led.cut : led.cut > 0 ? (led.before * along) / led.cut : 0;
+      return drawn / (led.before + long - led.cut);
+    };
     return parts
       .filter((part) => part.id === shown && (part.rope !== rope || part.from + behind < 1))
       .map(({ rope: of, from, to }) =>
         of === rope
-          ? { rope: of, from: onto(from + behind), to: onto(Math.min(to + behind, 1)) }
-          : { rope: of, from, to },
+          ? { rope: of, from: round(of, onto(from + behind)), to: round(of, onto(Math.min(to + behind, 1))) }
+          : { rope: of, from: round(of, from), to: round(of, to) },
       );
-  }, [parts, shown, tied, rope, state.position, length, whole, lengthen]);
+  }, [parts, shown, tied, rope, state.position, length, whole, lengthen, bound, document, curves]);
   const marked = useMemo(() => parts.filter((part) => part.id === shown).map((part) => part.points), [parts, shown]);
   const partNames = useMemo(() => {
     // two diameters apart, two names would run into each other
@@ -496,7 +542,9 @@ export function KnotPage({ knot }: Props) {
         />
         {tab === 'knot' ? (
           <div className="panel__live" {...tabPanel('knot', 'knot')}>
-            <h2 id="knot-parts">{t('knot.parts.title')}</h2>
+            <h2 id="knot-parts">
+              {t('knot.parts.title', { count: curves.filter((curve) => curve.kind !== 'rigid').length })}
+            </h2>
             <ul className="parts" aria-labelledby="knot-parts" data-testid="parts">
               {partNames.map((part) => (
                 <li key={part.id}>

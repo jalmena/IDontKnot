@@ -70,7 +70,8 @@
     "view": "3D view of the {{name}}",
     "missing": "There is no such knot in the library.",
     "parts": {
-      "title": "Parts of the rope"
+      "title_one": "Parts of the rope",
+      "title_other": "Parts of the ropes"
     },
     "facts": {
       "alternating": "The rope passes over and under in turn",
@@ -84,7 +85,8 @@
         "over": "Jones polynomial, with the ends joined over the whole knot",
         "under": "Jones polynomial, with the ends joined under the whole knot",
         "alone": "Jones polynomial of the rope alone, with its two ends joined",
-        "together": "Jones polynomial, the two ropes joined into one: standing part to standing part, tail to tail"
+        "together": "Jones polynomial, the two ropes joined into one: standing part to standing part, tail to tail",
+        "onward": "Jones polynomial, the two ropes joined into one: the tail of each to the standing part of the other"
       }
     },
     "tabs": {
@@ -121,7 +123,9 @@
         "post": "Show the post",
         "ring": "Show the ring",
         "rope": "Show the other rope",
-        "poles": "Show the poles"
+        "poles": "Show the poles",
+        "bundle": "Show the bundle",
+        "sail": "Show the sail"
       }
     }
   },

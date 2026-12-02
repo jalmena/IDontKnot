@@ -1,7 +1,16 @@
 import { framePolylines, type Frame, type Point3 } from '@idontknot/core';
 import { expect, it } from 'vitest';
 import { KNOTS } from '../src/knot/library.ts';
-import { aroundPost, lengthened, plateFor, postFor, towardsPlate } from '../src/knot/objects.ts';
+import {
+  aroundPost,
+  BUNDLES,
+  bundleFor,
+  lengthened,
+  plateFor,
+  postFor,
+  roundBundle,
+  towardsPlate,
+} from '../src/knot/objects.ts';
 import { fitOf } from '../src/knot/shape.ts';
 import { PLATE_HOLE, POST_RADIUS } from '../src/viewer/things.ts';
 
@@ -114,4 +123,66 @@ it('takes in what the rope is tied to when it frames the knot', () => {
   expect(tied.width).toBeGreaterThan(bare.width);
   expect(tied.centre[0] - tied.width / 2).toBeLessThan(bare.centre[0] - bare.width / 2);
   expect(fitOf(curves, undefined, [])).toEqual(bare);
+});
+
+it('lays a binding on what it binds: a sail or a parcel under the knot, as wide as most of it, its top under the lowest rope', () => {
+  const { document } = KNOTS['reef-knot']!;
+  const ropes = framePolylines(document, document.geometry?.frames[0] as Frame).map((curve) => ({
+    points: curve.points,
+    s: curve.s,
+    radius: 0.5,
+  }));
+  const xs = ropes.flatMap((rope) => rope.points.map((point) => point[0]));
+  const lowest = Math.min(...ropes.flatMap((rope) => rope.points.map((point) => point[2] - rope.radius)));
+  for (const as of ['sail', 'bundle'] as const) {
+    const bundle = bundleFor(ropes, as);
+    expect(bundle.kind).toBe('bundle');
+    // lying along the drawing's upright, under the knot
+    expect(bundle.axis).toEqual([0, 1, 0]);
+    const k = bundle.scale;
+    expect(bundle.at[2] + (bundle.thick ?? 0) * k).toBeCloseTo(lowest, 6);
+    // its flat top reaches most of the way to where the ropes are drawn to, and no further
+    const flat = ((bundle.half ?? 0) - (bundle.corner ?? 0)) * k;
+    const reach = (Math.max(...xs) - Math.min(...xs)) / 2;
+    expect(flat).toBeLessThan(reach);
+    expect(flat).toBeGreaterThan(0.8 * reach);
+    expect(bundle.colour).toBe(BUNDLES[as].colour);
+  }
+  // a parcel is thicker than a furled sail, its edges squarer
+  expect(BUNDLES.bundle.thick).toBeGreaterThan(BUNDLES.sail.thick);
+  expect(BUNDLES.bundle.corner).toBeLessThan(BUNDLES.sail.corner);
+});
+
+it('leads each rope of a binding on round its bundle, without stretching what is kept of it', () => {
+  const { document } = KNOTS['reef-knot']!;
+  const ropes = framePolylines(document, document.geometry?.frames[0] as Frame).map((curve) => ({
+    points: curve.points,
+    s: curve.s,
+    radius: 0.5,
+  }));
+  const bundle = bundleFor(ropes, 'sail');
+  const k = bundle.scale;
+  const [half, thick, corner] = [(bundle.half ?? 0) * k, (bundle.thick ?? 0) * k, (bundle.corner ?? 0) * k];
+  // how far a point is outside the bundle, seen along it: from its sides, its top and bottom, its round edges
+  const outside = (point: Point3): number => {
+    const [x, z] = [
+      Math.abs(point[0] - bundle.at[0]) - (half - corner),
+      Math.abs(point[2] - bundle.at[2]) - (thick - corner),
+    ];
+    return Math.hypot(Math.max(x, 0), Math.max(z, 0)) + Math.min(Math.max(x, z), 0) - corner;
+  };
+  for (const rope of ropes) {
+    const round = roundBundle(rope, bundle);
+    // it starts under the middle of the bundle, where the other half of the cord comes round to meet it
+    const [start] = round.points;
+    expect(start?.[0]).toBeCloseTo(bundle.at[0], 6);
+    expect(start?.[2]).toBeCloseTo(bundle.at[2] - thick - rope.radius, 6);
+    // and lies on it all the way, never in it
+    for (const point of round.points) expect(outside(point)).toBeGreaterThan(rope.radius - 1e-6);
+    // along the rope as it is drawn: what comes before the rope that is kept, and then the rope, as long as it was,
+    // or as a hair longer where it comes down onto the bundle, or shorter where its tail ends short of the edge
+    expect(round.s[0]).toBe(0);
+    expect(round.before).toBeGreaterThan(2 * thick);
+    expect((round.s.at(-1) ?? 0) - round.before).toBeLessThan(1.005 * ((rope.s.at(-1) ?? 0) - round.cut));
+  }
 });

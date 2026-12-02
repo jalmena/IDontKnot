@@ -23,20 +23,29 @@ import type { WoodImages } from './wood.ts';
 import type { WoodReply } from './wood.worker.ts';
 import type { Point3 } from '@idontknot/core';
 
-export type ThingKind = 'plate' | 'post' | 'ring';
+export type ThingKind = 'plate' | 'post' | 'ring' | 'bundle';
 
 export interface SceneObject {
   readonly kind: ThingKind;
   /** Where its middle is. */
   readonly at: Point3;
-  /** The way it faces: across a plate, along a post, through a ring. */
+  /** The way it faces: across a plate, along a post or a bundle, through a ring. */
   readonly axis: Point3;
   /** The diameter of the rope it is made for: its sizes are in those. */
   readonly scale: number;
-  /** How long a post is, in rope diameters. */
+  /** How long a post or a bundle is, in rope diameters. */
   readonly length?: number;
   /** How thick a post is, its radius in rope diameters: a knot may be tied round a thicker one than usual. */
   readonly radius?: number;
+  /**
+   * Of a bundle, which a cord is bound round: half its width, under the knot, and half its thickness, in rope
+   * diameters; and how round its edges are, their radius. It is as wide as the knot tied on it.
+   */
+  readonly half?: number;
+  readonly thick?: number;
+  readonly corner?: number;
+  /** And its colour, as a number of three bytes: canvas, unless it says. */
+  readonly colour?: number;
 }
 
 /** The half side and the thickness of a plate, the radius of its hole, and the radius and height of a post. */
@@ -48,6 +57,11 @@ export const POST_HEIGHT = 5;
 /** The radius of a ring, to the middle of its bar, and the radius of its bar: a ring of the size of a climber's. */
 export const RING_RADIUS = 2.2;
 export const RING_BAR = 0.32;
+/** Half the width and half the thickness of a bundle, how round its edges are, and how long it is, unless it says. */
+export const BUNDLE_HALF = 9;
+export const BUNDLE_THICK = 2.2;
+export const BUNDLE_CORNER = 2.2;
+export const BUNDLE_LENGTH = 30;
 
 function geometryOf(thing: SceneObject): BufferGeometry {
   const k = thing.scale;
@@ -56,6 +70,37 @@ function geometryOf(thing: SceneObject): BufferGeometry {
     return new CylinderGeometry(radius, radius, (thing.length ?? POST_HEIGHT) * k, 48);
   }
   if (thing.kind === 'ring') return new TorusGeometry(RING_RADIUS * k, RING_BAR * k, 32, 128);
+  if (thing.kind === 'bundle') {
+    // seen along itself: as wide as it says and as thick, its edges round
+    const [half, thick] = [(thing.half ?? BUNDLE_HALF) * k, (thing.thick ?? BUNDLE_THICK) * k];
+    const corner = Math.min((thing.corner ?? BUNDLE_CORNER) * k, half, thick);
+    const long = (thing.length ?? BUNDLE_LENGTH) * k;
+    const shape = new Shape();
+    shape.moveTo(-half + corner, -thick);
+    shape.lineTo(half - corner, -thick);
+    shape.absarc(half - corner, -thick + corner, corner, -Math.PI / 2, 0, false);
+    shape.lineTo(half, thick - corner);
+    shape.absarc(half - corner, thick - corner, corner, 0, Math.PI / 2, false);
+    shape.lineTo(-half + corner, thick);
+    shape.absarc(-half + corner, thick - corner, corner, Math.PI / 2, Math.PI, false);
+    shape.lineTo(-half, -thick + corner);
+    shape.absarc(-half + corner, -thick + corner, corner, Math.PI, (3 * Math.PI) / 2, false);
+    // its two ends a little rounded, as the ends of a parcel are
+    const bevel = Math.min(0.25 * k, corner / 2);
+    const geometry = new ExtrudeGeometry(shape, {
+      depth: long - 2 * bevel,
+      bevelEnabled: true,
+      bevelSize: bevel,
+      bevelThickness: bevel,
+      bevelOffset: -bevel,
+      bevelSegments: 4,
+      curveSegments: 24,
+    });
+    // drawn lying along +y, its thickness towards the eye
+    geometry.translate(0, 0, -long / 2 + bevel);
+    geometry.rotateX(Math.PI / 2);
+    return geometry;
+  }
   const side = PLATE_HALF * k;
   const shape = new Shape();
   shape.moveTo(-side, -side);
@@ -188,14 +233,26 @@ function metal(): MeshPhysicalMaterial {
   });
 }
 
-/** Whether a thing is of wood, which is computed before it can be drawn in its grain. */
-export const isWooden = (thing: SceneObject): boolean => thing.kind !== 'ring';
+/** The colour of canvas, as a furled sail is; and of the brown paper a parcel is wrapped in. */
+export const CANVAS = 0xcfc4a8;
+export const BROWN_PAPER = 0xa9824f;
 
-/** The mesh of a thing, in wood or in metal, placed and turned as it says. */
+/** What a bundle is wrapped in: cloth or paper of its colour, dull. */
+function wrapping(colour: number): MeshPhysicalMaterial {
+  return new MeshPhysicalMaterial({ color: colour, roughness: 0.95, metalness: 0, sheen: 0.25, sheenRoughness: 0.9 });
+}
+
+/** Whether a thing is of wood, which is computed before it can be drawn in its grain. */
+export const isWooden = (thing: SceneObject): boolean => thing.kind === 'plate' || thing.kind === 'post';
+
+/** The mesh of a thing, in wood, in metal or in its wrapping, placed and turned as it says. */
 export function meshOf(thing: SceneObject): Mesh {
-  const mesh = new Mesh(geometryOf(thing), isWooden(thing) ? woodFor(thing) : metal());
-  // a plate is drawn facing +z, a post standing along +y, a ring round +z
-  const drawn = thing.kind === 'post' ? new Vector3(0, 1, 0) : new Vector3(0, 0, 1);
+  const mesh = new Mesh(
+    geometryOf(thing),
+    isWooden(thing) ? woodFor(thing) : thing.kind === 'bundle' ? wrapping(thing.colour ?? CANVAS) : metal(),
+  );
+  // a plate is drawn facing +z, a post standing along +y and a bundle lying along it, a ring round +z
+  const drawn = thing.kind === 'post' || thing.kind === 'bundle' ? new Vector3(0, 1, 0) : new Vector3(0, 0, 1);
   mesh.quaternion.copy(new Quaternion().setFromUnitVectors(drawn, new Vector3(...thing.axis).normalize()));
   mesh.position.set(...thing.at);
   return mesh;

@@ -56,10 +56,18 @@ test('leads from a discipline to its knots by category, in its rope, and keeps i
   await expect(knots(page).getByRole('heading', { level: 2 })).toHaveText([
     'Stopper knots',
     'Loops',
+    'Bends',
     'Hitches',
     'Binding knots',
   ]);
-  await expect(knots(page).getByRole('link')).toHaveText(['Figure-eight knot', 'Bowline', 'Clove hitch', 'Reef knot']);
+  await expect(knots(page).getByRole('link')).toHaveText([
+    'Figure-eight knot',
+    'Bowline',
+    'Carrick bend',
+    'Sheet bend',
+    'Clove hitch',
+    'Reef knot',
+  ]);
   // the discipline is at the top right of the page, to change it
   const chosen = page.getByTestId('discipline');
   await expect(chosen).toHaveValue('nautical');
@@ -160,6 +168,7 @@ test('names the disciplines, the knots and their categories in Spanish', async (
   await expect(page.getByRole('navigation', { name: 'Todos los nudos' }).getByRole('heading')).toHaveText([
     'Nudos de tope',
     'Gazas',
+    'Uniones',
     'Amarres',
     'Ligadas',
   ]);
@@ -169,6 +178,8 @@ test('names the disciplines, the knots and their categories in Spanish', async (
     'Nudo simple doble',
     'As de guía',
     'Gaza de ocho',
+    'Nudo de carrick',
+    'Vuelta de escota',
     'Nudo de alondra',
     'Nudo de rizo',
   ]);
@@ -182,6 +193,6 @@ test('has no accessibility violations that axe can detect, on the disciplines an
     (await new AxeBuilder({ page }).analyze()).violations.map((violation) => `${violation.id}: ${violation.help}`);
   expect(await violations()).toEqual([]);
   await page.locator('[data-discipline="decorative"]').click();
-  await expect(knots(page).locator('img')).toHaveCount(7);
+  await expect(knots(page).locator('img')).toHaveCount(9);
   expect(await violations()).toEqual([]);
 });
