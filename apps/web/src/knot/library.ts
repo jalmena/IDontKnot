@@ -15,6 +15,8 @@ import figureEightLoopEntry from '../../../../content/knots/figure-eight-loop/en
 import figureEightLoop from '../../../../content/knots/figure-eight-loop/knot.json';
 import larksHeadEntry from '../../../../content/knots/larks-head/entry.json';
 import larksHead from '../../../../content/knots/larks-head/knot.json';
+import overhandLoopEntry from '../../../../content/knots/overhand-loop/entry.json';
+import overhandLoop from '../../../../content/knots/overhand-loop/knot.json';
 import overhandEntry from '../../../../content/knots/overhand/entry.json';
 import overhand from '../../../../content/knots/overhand/knot.json';
 import reefKnotEntry from '../../../../content/knots/reef-knot/entry.json';
@@ -74,6 +76,7 @@ export const KNOTS: Readonly<Record<string, LibraryKnot>> = {
   'figure-eight-loop': { document: figureEightLoop as unknown as KnotDocument, entry: figureEightLoopEntry },
   'larks-head': { document: larksHead as unknown as KnotDocument, entry: larksHeadEntry },
   overhand: { document: overhand as unknown as KnotDocument, entry: overhandEntry },
+  'overhand-loop': { document: overhandLoop as unknown as KnotDocument, entry: overhandLoopEntry },
   'reef-knot': { document: reefKnot as unknown as KnotDocument, entry: reefKnotEntry },
   'single-column-tie': { document: singleColumnTie as unknown as KnotDocument, entry: singleColumnTieEntry },
   'timber-hitch': { document: timberHitch as unknown as KnotDocument, entry: timberHitchEntry },

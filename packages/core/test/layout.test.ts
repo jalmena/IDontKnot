@@ -8,6 +8,7 @@ import {
   checkDocument,
   checkFrame,
   checkMethod,
+  closeOpenComponents,
   documentDiagram,
   framePolylines,
   isPlanar,
@@ -193,6 +194,84 @@ describe('the single column tie of the library', () => {
         ).toBeGreaterThan(0.6);
       }
     });
+  });
+});
+
+describe('the overhand loop of the library', () => {
+  const knot = read('overhand-loop/knot.json') as KnotDocument;
+  const diagram = documentDiagram(knot);
+  if (!diagram) throw new Error('the overhand loop has a diagram');
+  const [rope] = knot.components;
+  const eye = knot.parts?.find((part) => part.type === 'eye');
+  if (!rope || !eye) throw new Error('it is a rope with an eye at its bight');
+  const curvesOf = (id: string) => {
+    const frame = knot.geometry?.frames.find((each) => each.id === id);
+    if (!frame) throw new Error(`it has a frame "${id}"`);
+    return framePolylines(knot, frame);
+  };
+
+  it('is an overhand knot of a doubled rope: each crossing of one rope is four of two, passing alike', () => {
+    expect(diagram.crossings).toHaveLength(12);
+    // both strands pass each crossing of the overhand knot the same way: over, under, over; then under, over, under
+    const passes = strandOf(diagram, rope.id)
+      .map(([, pass]) => pass)
+      .join('');
+    expect(passes).toBe('oouuoouuoouuuuoouuoouuoo');
+    // its bight is the middle of the rope, in its eye
+    expect(eye.from).toBeLessThan((rope.length as number) / 2);
+    expect(eye.to).toBeGreaterThan((rope.length as number) / 2);
+    expect(checkDocument(knot).filter((issue) => issue.level === 'error')).toEqual([]);
+  });
+
+  it('lies combed: each strand beside the other all the way, from the ends of the rope to the eye, tied and tight', () => {
+    for (const id of ['dressed', 'tight']) {
+      const [curve] = curvesOf(id);
+      if (!curve) throw new Error('it has its rope');
+      const first = curve.points.filter((_, i) => (curve.s[i] as number) < eye.from);
+      const second = curve.points.filter((_, i) => (curve.s[i] as number) > eye.to);
+      for (const point of first) {
+        const nearest = Math.min(...second.map((other) => Math.hypot(...point.map((x, c) => x - other[c]!))));
+        // as far apart as two ropes side by side, and no further
+        expect(nearest, id).toBeLessThan(1.1);
+      }
+      // and both ends of the rope come out of the knot together
+      const [start, end] = [curve.points[0] as Point3, curve.points.at(-1) as Point3];
+      expect(Math.hypot(start[0] - end[0], start[1] - end[1]), id).toBeLessThan(1.1);
+    }
+  });
+
+  it('is not knotted with its ends joined: the doubled rope bounds a strip', () => {
+    expect(knot.topology?.closure).toBe('exterior');
+    expect(jonesPolynomial(closeOpenComponents(diagram))).toEqual({ '0': 1 });
+  });
+
+  it('is tied with the bight, the rope laid from both its ends at once, and drawn tight with its eye kept', () => {
+    const [method] = knot.construction?.methods ?? [];
+    if (!method) throw new Error('it says how it is tied');
+    expect(checkMethod(knot, method).filter((issue) => issue.level === 'error')).toEqual([]);
+    expect(method.steps.map((step) => step.actor)).toEqual([
+      [rope.id, 'bight'],
+      [rope.id, 'bight'],
+    ]);
+    // round and under the doubled standing part, then through the loop: over it, and out under the far side
+    expect(method.steps.map((step) => step.passes)).toEqual([
+      ['under', 'under'],
+      ['over', 'over', 'under', 'under'],
+    ]);
+    for (const frame of knot.geometry?.frames ?? []) {
+      expect(checkFrame(knot, frame).filter((issue) => issue.level === 'error')).toEqual([]);
+    }
+    expect(knot.geometry?.frames.at(-1)?.realises).toBe('topology');
+    // the eye keeps its size as the knot is drawn tight round it
+    const across = (id: string): number => {
+      const [curve] = curvesOf(id);
+      const inEye = (curve?.points ?? []).filter((_, i) => {
+        const s = curve?.s[i] as number;
+        return s > eye.from + 1 && s < eye.to - 1;
+      });
+      return Math.max(...inEye.map((point) => point[1])) - Math.min(...inEye.map((point) => point[1]));
+    };
+    expect(across('tight')).toBeGreaterThan(0.8 * across('dressed'));
   });
 });
 

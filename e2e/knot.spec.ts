@@ -549,6 +549,30 @@ test('shows the reef knot as two ropes in Nautical, one led round the bight of t
   await expect(page.getByTestId('jones-closure')).toHaveCount(0);
 });
 
+test('shows the overhand loop in Shibari: an overhand knot of the doubled rope, tied with its bight, its eye kept', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('idk.discipline', 'shibari'));
+  await page.goto('/knots/overhand-loop');
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-checked', 'ok');
+  await expect(page.getByTestId('parts').getByRole('button')).toHaveText(['Standing part', 'Bight']);
+  // led by the bight, in two steps
+  await expect(page.getByRole('slider', { name: 'How far the bight has come' })).toBeVisible();
+  await expect(steps(page).getByRole('button')).toHaveCount(2);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const tighten = page.getByTestId('tighten');
+  await tighten.click();
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-tightened', '1', { timeout: 30_000 });
+  await tighten.click();
+  await page.getByRole('tab', { name: 'Use' }).click();
+  await expect(page.getByTestId('category')).toHaveText('Loop');
+  await expect(page.getByTestId('use')).toContainText('tied with the rope doubled');
+  // with its ends joined, the doubled rope bounds a strip: it is not knotted
+  await page.getByRole('tab', { name: 'Mathematics' }).click();
+  await expect(page.getByTestId('crossings')).toHaveText('12');
+  await expect(page.getByTestId('jones-closure')).toHaveAttribute('aria-label', '1');
+});
+
 test('shows the single column tie round its column in Shibari, tied with the bight', async ({ page }) => {
   // the longest rope of the library: its surface takes longest to compute, the more so with every test running
   test.slow();
