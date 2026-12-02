@@ -287,6 +287,39 @@ test('shows each knot, its panel and the row of knots on one screen of a laptop'
   expect(item!.y + item!.height).toBeLessThanOrEqual(list!.y + list!.height + 1);
 });
 
+test('scrolls the row of knots by itself while the mouse is held near one of its ends', async ({ page }) => {
+  const row = page.locator('.shelf--rail .cards');
+  // on a narrow screen it is further down the page
+  await row.scrollIntoViewIfNeeded();
+  const box = await row.boundingBox();
+  if (!box) throw new Error('the row of knots is under the knot');
+  const scrolled = () => row.evaluate((element) => element.scrollLeft);
+  // there are more knots than the row shows
+  expect(await row.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(100);
+  const middle = box.y + box.height / 2;
+  // with the mouse over its middle, it stays
+  await page.mouse.move(box.x + box.width / 2, middle);
+  await page.waitForTimeout(400);
+  expect(await scrolled()).toBe(0);
+  // near its right end, it goes that way; near its left end, back
+  await page.mouse.move(box.x + box.width - 8, middle);
+  await expect.poll(scrolled).toBeGreaterThan(100);
+  await page.mouse.move(box.x + 8, middle);
+  await expect.poll(scrolled).toBe(0);
+  // gone from it, it stops
+  await page.mouse.move(box.x + box.width - 8, middle);
+  await expect.poll(scrolled).toBeGreaterThan(20);
+  await page.mouse.move(box.x + box.width / 2, box.y - 200);
+  const left = await scrolled();
+  await page.waitForTimeout(300);
+  expect(await scrolled()).toBe(left);
+  // and for a person who has asked for less movement, it does not move by itself
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.mouse.move(box.x + 8, middle);
+  await page.waitForTimeout(400);
+  expect(await scrolled()).toBe(left);
+});
+
 test('says what the knot is for in the discipline, and shows what it is tied to', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('idk.discipline', 'nautical'));
   await page.goto('/knots/figure-eight');
