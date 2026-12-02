@@ -310,6 +310,8 @@ test('scrolls the row of knots by itself while the mouse is held near one of its
   await page.mouse.move(box.x + box.width - 8, middle);
   await expect.poll(scrolled).toBeGreaterThan(20);
   await page.mouse.move(box.x + box.width / 2, box.y - 200);
+  // after a moment in which it slows down
+  await page.waitForTimeout(600);
   const left = await scrolled();
   await page.waitForTimeout(300);
   expect(await scrolled()).toBe(left);
