@@ -5,6 +5,8 @@
 import type { KnotDocument } from '@idontknot/core';
 import bowlineEntry from '../../../../content/knots/bowline/entry.json';
 import bowline from '../../../../content/knots/bowline/knot.json';
+import carrickBendEntry from '../../../../content/knots/carrick-bend/entry.json';
+import carrickBend from '../../../../content/knots/carrick-bend/knot.json';
 import cloveHitchEntry from '../../../../content/knots/clove-hitch/entry.json';
 import cloveHitch from '../../../../content/knots/clove-hitch/knot.json';
 import doubleOverhandEntry from '../../../../content/knots/double-overhand/entry.json';
@@ -19,6 +21,8 @@ import overhandEntry from '../../../../content/knots/overhand/entry.json';
 import overhand from '../../../../content/knots/overhand/knot.json';
 import reefKnotEntry from '../../../../content/knots/reef-knot/entry.json';
 import reefKnot from '../../../../content/knots/reef-knot/knot.json';
+import sheetBendEntry from '../../../../content/knots/sheet-bend/entry.json';
+import sheetBend from '../../../../content/knots/sheet-bend/knot.json';
 import singleColumnTieEntry from '../../../../content/knots/single-column-tie/entry.json';
 import singleColumnTie from '../../../../content/knots/single-column-tie/knot.json';
 import timberHitchEntry from '../../../../content/knots/timber-hitch/entry.json';
@@ -68,6 +72,7 @@ export interface LibraryKnot {
 export const KNOTS: Readonly<Record<string, LibraryKnot>> = {
   // JSON has no tuples and no literal types, so the file is taken on trust here; `checkDocument` then checks it
   bowline: { document: bowline as unknown as KnotDocument, entry: bowlineEntry },
+  'carrick-bend': { document: carrickBend as unknown as KnotDocument, entry: carrickBendEntry },
   'clove-hitch': { document: cloveHitch as unknown as KnotDocument, entry: cloveHitchEntry },
   'double-overhand': { document: doubleOverhand as unknown as KnotDocument, entry: doubleOverhandEntry },
   'figure-eight': { document: figureEight as unknown as KnotDocument, entry: figureEightEntry },
@@ -75,6 +80,7 @@ export const KNOTS: Readonly<Record<string, LibraryKnot>> = {
   'larks-head': { document: larksHead as unknown as KnotDocument, entry: larksHeadEntry },
   overhand: { document: overhand as unknown as KnotDocument, entry: overhandEntry },
   'reef-knot': { document: reefKnot as unknown as KnotDocument, entry: reefKnotEntry },
+  'sheet-bend': { document: sheetBend as unknown as KnotDocument, entry: sheetBendEntry },
   'single-column-tie': { document: singleColumnTie as unknown as KnotDocument, entry: singleColumnTieEntry },
   'timber-hitch': { document: timberHitch as unknown as KnotDocument, entry: timberHitchEntry },
 };

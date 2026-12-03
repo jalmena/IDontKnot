@@ -1,0 +1,78 @@
+{
+  "format": "idk-entry",
+  "formatVersion": "0.1.0",
+  "knot": "sheet-bend",
+  "names": {
+    "en": "Sheet bend",
+    "es": "Vuelta de escota"
+  },
+  "category": "bend",
+  "uses": {
+    "nautical": {
+      "text": {
+        "en": "To bend one line to another, of the same thickness or not, or to an eye or the corner of a sail: a sheet was bent to its sail with it, which gave it its name.",
+        "es": "Para unir un cabo a otro, del mismo grosor o no, o a una gaza o al puño de una vela: con él se hacía firme la escota a su vela, de donde le viene el nombre."
+      }
+    },
+    "pioneering": {
+      "text": {
+        "en": "To join two ropes that differ in thickness or stiffness, as when a rope is made longer with whatever is at hand.",
+        "es": "Para unir dos cuerdas de distinto grosor o rigidez, como cuando se alarga una cuerda con lo que haya a mano."
+      }
+    },
+    "decorative": {
+      "text": {
+        "en": "To join two cords, of the same thickness or not. Tied in thread it is the weaver's knot, with which a broken thread is tied on again.",
+        "es": "Para unir dos cordones, del mismo grosor o no. Hecho con hilo es el nudo de tejedor, con el que se vuelve a atar un hilo roto."
+      }
+    }
+  },
+  "afterLoad": {
+    "en": "After a load it unties easily: push the round of the bight back along the other rope and the knot comes loose.",
+    "es": "Después de soportar carga se deshace con facilidad: empuja la curva del seno hacia atrás, a lo largo de la otra cuerda, y el nudo se afloja."
+  },
+  "cautions": {
+    "en": "The two short ends must come out on the same side of the knot: with one on each side it holds less. If the ropes differ in thickness, the bight is made in the thicker one. Without a load it can shake loose, most of all in stiff or slippery rope: then take the end twice round the bight, which is the double sheet bend.",
+    "es": "Los dos chicotes deben salir por el mismo lado del nudo: con uno a cada lado aguanta menos. Si las cuerdas son de distinto grosor, el seno se hace con la más gruesa. Sin carga puede aflojarse con las sacudidas, sobre todo en cuerda rígida o resbaladiza: entonces da dos vueltas al seno con el chicote, que es la vuelta de escota doble."
+  },
+  "parts": {
+    "left-standing-part": {
+      "en": "Left standing part",
+      "es": "Firme izquierdo"
+    },
+    "left-tail": {
+      "en": "Left tail",
+      "es": "Chicote izquierdo"
+    },
+    "right-standing-part": {
+      "en": "Right standing part",
+      "es": "Firme derecho"
+    },
+    "right-tail": {
+      "en": "Right tail",
+      "es": "Chicote derecho"
+    }
+  },
+  "methods": {
+    "round-a-bight": {
+      "name": {
+        "en": "Round a bight",
+        "es": "Alrededor de un seno"
+      },
+      "steps": {
+        "through-bight": {
+          "en": "Make a bight in one rope, the thicker if they differ, and leave it lying. Lead the end of the other up through it: in under its round, and out over its shorter leg.",
+          "es": "Haz un seno con una cuerda, la más gruesa si son distintas, y déjalo quieto. Mete el chicote de la otra por el seno, de abajo arriba: entra por debajo de su curva y sale por encima de su cabo corto."
+        },
+        "round-behind": {
+          "en": "Take it round behind both legs of the bight.",
+          "es": "Llévalo por detrás de los dos cabos del seno."
+        },
+        "under-itself": {
+          "en": "Bring it back over the bight and tuck it under itself, where it came up through the bight. It comes out on the side of the bight's short end.",
+          "es": "Vuelve por encima del seno y mételo por debajo de sí mismo, donde entró en el seno. Sale por el lado del chicote del seno."
+        }
+      }
+    }
+  }
+}

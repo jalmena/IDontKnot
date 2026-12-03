@@ -9,12 +9,14 @@
   "category": "binding",
   "uses": {
     "nautical": {
+      "object": "sail",
       "text": {
         "en": "To tie the reef points round a sail that is shortened, which gave it its name, and to tie up a sail that is furled: it lies flat against the sail and is cast off with one pull.",
         "es": "Para atar los rizos alrededor de una vela que se acorta, de donde le viene el nombre, y para aferrar una vela recogida: queda plano contra la vela y se suelta de un tirón."
       }
     },
     "decorative": {
+      "object": "bundle",
       "text": {
         "en": "To tie the two ends of one cord round something: a parcel, a bundle, a bandage. It lies flat against what it binds.",
         "es": "Para atar los dos extremos de un mismo cordón alrededor de algo: un paquete, un fardo, un vendaje. Queda plano contra lo que ata."

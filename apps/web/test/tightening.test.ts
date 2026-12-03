@@ -112,27 +112,30 @@ it('never passes a rope through itself, nor through another, as a knot is drawn 
   for (const id of Object.keys(KNOTS)) {
     const knot = tighteningOf(KNOTS[id]!.document);
     if (!knot) continue;
-    const d = knot.diameter;
+    // each rope as thick as it is: two ropes may come as near as half the thickness of each
+    const thick = (which: number): number => knot.diameters[which] ?? knot.diameter;
     for (let k = 0; k <= 60; k++) {
       const ropes = shapeAt(knot, k / 60);
       let least = Infinity;
       ropes.forEach((shape, which) => {
+        const d = thick(which);
         const step = Math.hypot(...shape[1]!.map((x, c) => x - shape[0]![c]!));
         const neighbours = Math.ceil((Math.PI * d) / step);
         for (let i = 0; i < shape.length; i += 2) {
           for (let j = i + neighbours; j < shape.length; j += 2) {
-            least = Math.min(least, Math.hypot(...shape[i]!.map((x, c) => x - shape[j]![c]!)));
+            least = Math.min(least, Math.hypot(...shape[i]!.map((x, c) => x - shape[j]![c]!)) / d);
           }
           // nor through another rope of the knot
-          for (const other of ropes.slice(which + 1)) {
+          ropes.slice(which + 1).forEach((other, after) => {
+            const between = (d + thick(which + 1 + after)) / 2;
             for (let j = 0; j < other.length; j += 2) {
-              least = Math.min(least, Math.hypot(...shape[i]!.map((x, c) => x - other[j]![c]!)));
+              least = Math.min(least, Math.hypot(...shape[i]!.map((x, c) => x - other[j]![c]!)) / between);
             }
-          }
+          });
         }
       });
       // as near as a rope pressed a little thinner where it bears on itself, and no nearer
-      expect(least / d, `${id} at ${k / 60}`).toBeGreaterThan(0.84);
+      expect(least, `${id} at ${k / 60}`).toBeGreaterThan(0.84);
     }
   }
 }, 60_000);
