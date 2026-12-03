@@ -1,0 +1,73 @@
+{
+  "format": "idk-entry",
+  "formatVersion": "0.1.0",
+  "knot": "stevedore",
+  "names": {
+    "en": "Stevedore knot",
+    "es": "Nudo de estibador"
+  },
+  "category": "stopper",
+  "uses": {
+    "nautical": {
+      "object": "plate",
+      "text": {
+        "en": "A stopper bulkier than the figure-eight knot: stevedores tied it at the end of the falls of a cargo tackle, to keep them from running out of the blocks.",
+        "es": "Tope más grueso que el nudo de ocho: los estibadores lo hacían al final de los cabos de un aparejo de carga, para que no se escaparan de los motones."
+      }
+    },
+    "theory": {
+      "text": {
+        "en": "With its ends joined it is the stevedore knot, 6₁: the figure-eight knot with one more full turn. Both are twist knots, of four half turns and of two; with three it would be the knot 5₂.",
+        "es": "Con los extremos unidos es el nudo de estibador, 6₁: el nudo de ocho con una vuelta entera más. Los dos son nudos de torsión, de cuatro medias vueltas y de dos; con tres sería el nudo 5₂."
+      }
+    }
+  },
+  "afterLoad": {
+    "en": "It does not jam: after a heavy load it unties more easily than the figure-eight knot.",
+    "es": "No se azoca: tras soportar mucha carga se deshace con más facilidad que el nudo de ocho."
+  },
+  "cautions": {
+    "en": "Count the turns round the standing part: with a full turn fewer it is a figure-eight knot. Leave a tail beyond it of a few diameters of the rope.",
+    "es": "Cuenta las vueltas alrededor del firme: con una vuelta entera menos sale un nudo de ocho. Deja más allá del nudo un chicote de unos cuantos diámetros de la cuerda."
+  },
+  "parts": {
+    "standing-part": {
+      "en": "Standing part",
+      "es": "Firme"
+    },
+    "eye": {
+      "en": "Loop",
+      "es": "Bucle"
+    },
+    "turns": {
+      "en": "Turns",
+      "es": "Vueltas"
+    },
+    "tail": {
+      "en": "Tail",
+      "es": "Chicote"
+    }
+  },
+  "methods": {
+    "with-the-end": {
+      "name": {
+        "en": "With the end",
+        "es": "Con el chicote"
+      },
+      "steps": {
+        "make-loop": {
+          "en": "Lead the end round and over the standing part, to make a loop.",
+          "es": "Lleva el chicote alrededor y por encima del firme para formar un bucle."
+        },
+        "round-standing-part": {
+          "en": "Take it round the standing part once and a half more: under it, over it and under it again.",
+          "es": "Rodea el firme una vuelta y media más: por debajo, por encima y otra vez por debajo."
+        },
+        "through-loop": {
+          "en": "Bring it back along the turns and pass it down through the loop: over its near side, and out under its far side.",
+          "es": "Tráelo de vuelta a lo largo de las vueltas y mételo por el bucle: por encima del lado cercano, y sácalo por debajo del lejano."
+        }
+      }
+    }
+  }
+}

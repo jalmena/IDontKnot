@@ -50,6 +50,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The panel of a knot of several ropes says "Parts of the ropes".
 - The row of knots under a knot scrolls by itself while the mouse is held near one of its ends, faster the nearer, gathering speed and losing it over a moment: not for a finger, which scrolls it itself, nor for a person who has asked for less movement.
 - The overhand loop, in Shibari (Gaza simple in Spanish): an overhand knot tied with the rope doubled, by its bight, which is left as a small eye beyond the knot. Its two strands lie side by side all the way, tied and tight. It is tied with the bight in two steps, and drawn tight hard, its rope pressed a fifth thinner where it bears on itself, and its eye, which keeps its size, drawn up against the knot. With its ends joined it is not knotted: the doubled rope bounds a strip.
+- The stevedore knot, in Nautical and Mathematics: a figure-eight knot with one more full turn round its standing part, six crossings over and under in turn. It is tied with the end in three steps, and with its ends joined it is the knot 6₁.
+- The granny knot, in General and Mathematics, to be told from the reef knot it is mistaken for: the same two hooked bights, the second half made the same way as the first, so that each end comes out of the other's bight on the other face. It is tied as the reef knot is, one rope lying still, and drawn tight by its four ends. Joined into one, its ropes are two trefoils of the same hand, where the reef knot's are a trefoil and its mirror image: the Mathematics tab shows the two polynomials.
 
 ### Changed
 

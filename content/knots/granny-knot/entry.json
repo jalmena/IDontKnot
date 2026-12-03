@@ -1,0 +1,72 @@
+{
+  "format": "idk-entry",
+  "formatVersion": "0.1.0",
+  "knot": "granny-knot",
+  "names": {
+    "en": "Granny knot",
+    "es": "Nudo de abuela"
+  },
+  "category": "binding",
+  "uses": {
+    "decorative": {
+      "text": {
+        "en": "Not tied on purpose: it is what a reef knot becomes when its second half is made the same way as the first. It is here to be told from the reef knot: each end goes into the bight of the other rope on one face and comes out on the other, where a reef knot's comes out on the face it went in by. Drawn tight it looks twisted, and does not lie flat.",
+        "es": "No se hace a propósito: es lo que sale del nudo de rizo cuando la segunda mitad se hace igual que la primera. Está aquí para distinguirlo del nudo de rizo: cada chicote entra en el seno de la otra cuerda por una cara y sale por la otra, mientras que en el de rizo sale por la misma cara por la que entró. Apretado se ve retorcido, y no queda plano."
+      }
+    },
+    "theory": {
+      "text": {
+        "en": "Joined into one, each tail to the other standing part, its two ropes are the granny knot of the tables: two trefoils of the same hand, one after the other. The reef knot gives the square knot, a trefoil and its mirror image. The two are different knots, though they share more than one invariant.",
+        "es": "Unidas en una sola, cada chicote con el firme de la otra, sus dos cuerdas son el nudo de abuela de las tablas: dos tréboles de la misma mano, uno tras otro. El nudo de rizo da el nudo cuadrado, un trébol y su imagen en un espejo. Son nudos distintos, aunque comparten más de un invariante."
+      }
+    }
+  },
+  "afterLoad": {
+    "en": "Under a load it slips, and can let go all at once; what does not slip jams, and is harder to untie than a reef knot.",
+    "es": "Con carga se desliza, y puede soltarse de golpe; lo que no se desliza se azoca, y cuesta más deshacerlo que un nudo de rizo."
+  },
+  "cautions": {
+    "en": "Do not trust it with a load, and never join two ropes with it. If a reef knot was meant, undo the second half and make it the other way: the end must come back out of the bight on the face it went in by.",
+    "es": "No le confíes ninguna carga, y nunca unas dos cuerdas con él. Si querías un nudo de rizo, deshaz la segunda mitad y hazla al revés: el chicote debe volver a salir del seno por la misma cara por la que entró."
+  },
+  "parts": {
+    "left-standing-part": {
+      "en": "Left standing part",
+      "es": "Firme izquierdo"
+    },
+    "left-tail": {
+      "en": "Left tail",
+      "es": "Chicote izquierdo"
+    },
+    "right-standing-part": {
+      "en": "Right standing part",
+      "es": "Firme derecho"
+    },
+    "right-tail": {
+      "en": "Right tail",
+      "es": "Chicote derecho"
+    }
+  },
+  "methods": {
+    "round-a-bight": {
+      "name": {
+        "en": "Round a bight",
+        "es": "Alrededor de un seno"
+      },
+      "steps": {
+        "through-bight": {
+          "en": "Make a bight in one end and leave it lying. Lead the other end up through it: in under its round, and out over one of its legs.",
+          "es": "Haz un seno con un chicote y déjalo quieto. Mete el otro chicote por el seno, de abajo arriba: entra por debajo de su curva y sale por encima de uno de sus cabos."
+        },
+        "round-legs": {
+          "en": "Take it round the legs of the bight the wrong way: behind the first, and in front of the second.",
+          "es": "Rodea con él los cabos del seno al revés: por detrás del primero y por delante del segundo."
+        },
+        "back-through": {
+          "en": "Lead it back through the bight: under the other leg, and out over the round. It comes out on the other face from its own standing part.",
+          "es": "Vuelve a meterlo por el seno: por debajo del otro cabo y por encima de la curva. Sale por la cara contraria a la de su propio firme."
+        }
+      }
+    }
+  }
+}

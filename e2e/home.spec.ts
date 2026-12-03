@@ -62,6 +62,7 @@ test('leads from a discipline to its knots by category, in its rope, and keeps i
   ]);
   await expect(knots(page).getByRole('link')).toHaveText([
     'Figure-eight knot',
+    'Stevedore knot',
     'Bowline',
     'Carrick bend',
     'Sheet bend',
@@ -93,6 +94,8 @@ test('changes the discipline at the top right: back to the knots, in the rope of
     'Double overhand knot',
     'Figure-eight knot',
     'Overhand knot',
+    'Stevedore knot',
+    'Granny knot',
   ]);
   await knots(page).getByRole('link', { name: 'Overhand knot', exact: true }).click();
   await expect(page.getByLabel('Material')).toHaveValue('line');
@@ -181,6 +184,7 @@ test('names the disciplines, the knots and their categories in Spanish', async (
     'Nudo de carrick',
     'Vuelta de escota',
     'Nudo de alondra',
+    'Nudo de abuela',
     'Nudo de rizo',
   ]);
   await expect(page.getByTestId('discipline')).toHaveValue('decorative');
@@ -193,6 +197,6 @@ test('has no accessibility violations that axe can detect, on the disciplines an
     (await new AxeBuilder({ page }).analyze()).violations.map((violation) => `${violation.id}: ${violation.help}`);
   expect(await violations()).toEqual([]);
   await page.locator('[data-discipline="decorative"]').click();
-  await expect(knots(page).locator('img')).toHaveCount(9);
+  await expect(knots(page).locator('img')).toHaveCount(10);
   expect(await violations()).toEqual([]);
 });

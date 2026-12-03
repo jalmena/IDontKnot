@@ -642,6 +642,67 @@ test('shows the carrick bend, over and under all the way, its ropes joined each 
   );
 });
 
+test('shows the granny knot beside the reef knot it is mistaken for: tied the same but for its second half, and another knot', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('idk.discipline', 'decorative'));
+  await page.goto('/knots/granny-knot');
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-checked', 'ok');
+  await expect(page.getByTestId('rope-canvas')).toHaveAttribute('data-ropes', '2');
+  await expect(page.getByTestId('parts').getByRole('button')).toHaveText([
+    'Left standing part',
+    'Left tail',
+    'Right standing part',
+    'Right tail',
+  ]);
+  await expect(steps(page).getByRole('button')).toHaveCount(3);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const tighten = page.getByTestId('tighten');
+  await tighten.click();
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-tightened', '1', { timeout: 30_000 });
+  await tighten.click();
+  await page.getByRole('tab', { name: 'Use' }).click();
+  await expect(page.getByTestId('category')).toHaveText('Binding knot');
+  await expect(page.getByTestId('cautions')).toContainText('never join two ropes with it');
+  await page.getByRole('tab', { name: 'Mathematics' }).click();
+  await expect(page.getByTestId('crossings')).toHaveText('6');
+  // its standing parts lie across the knot from each other: joined each tail to the other standing part, it is
+  // two trefoils of the same hand, the square of the trefoil's polynomial
+  await expect(page.getByTestId('jones-together')).toHaveCount(0);
+  await expect(page.getByTestId('jones-onward')).toHaveAttribute('aria-label', 't^2 + 2t^4 − 2t^5 + t^6 − 2t^7 + t^8');
+  // and the reef knot, a trefoil and its mirror image
+  await page.goto('/knots/reef-knot');
+  await page.getByRole('tab', { name: 'Mathematics' }).click();
+  await expect(page.getByTestId('jones-together')).toHaveAttribute(
+    'aria-label',
+    '−t^(-3) + t^(-2) − t^(-1) + 3 − t + t^2 − t^3',
+  );
+});
+
+test('shows the stevedore knot: a figure-eight knot with one more full turn, the knot 6₁ with its ends joined', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('idk.discipline', 'nautical'));
+  await page.goto('/knots/stevedore');
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-checked', 'ok');
+  await expect(page.getByTestId('parts').getByRole('button')).toHaveText(['Standing part', 'Loop', 'Turns', 'Tail']);
+  await expect(steps(page).getByRole('button')).toHaveCount(3);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const tighten = page.getByTestId('tighten');
+  await tighten.click();
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-tightened', '1', { timeout: 30_000 });
+  await tighten.click();
+  await page.getByRole('tab', { name: 'Use' }).click();
+  await expect(page.getByTestId('category')).toHaveText('Stopper knot');
+  await expect(page.getByTestId('use')).toContainText('stevedores');
+  await page.getByRole('tab', { name: 'Mathematics' }).click();
+  await expect(page.getByTestId('crossings')).toHaveText('6');
+  await expect(page.getByTestId('jones-closure')).toHaveAttribute(
+    'aria-label',
+    't^(-2) − t^(-1) + 2 − 2t + t^2 − t^3 + t^4',
+  );
+});
+
 test('shows the overhand loop in Shibari: an overhand knot of the doubled rope, tied with its bight, its eye kept', async ({
   page,
 }) => {
