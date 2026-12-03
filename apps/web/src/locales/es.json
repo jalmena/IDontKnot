@@ -70,7 +70,8 @@
     "view": "Vista 3D del {{name}}",
     "missing": "Ese nudo no está en la biblioteca.",
     "parts": {
-      "title": "Partes de la cuerda"
+      "title_one": "Partes de la cuerda",
+      "title_other": "Partes de las cuerdas"
     },
     "facts": {
       "alternating": "La cuerda pasa por encima y por debajo alternativamente",
@@ -84,7 +85,8 @@
         "over": "Polinomio de Jones, uniendo los extremos por encima de todo el nudo",
         "under": "Polinomio de Jones, uniendo los extremos por debajo de todo el nudo",
         "alone": "Polinomio de Jones de la cuerda sola, con los dos extremos unidos",
-        "together": "Polinomio de Jones, uniendo las dos cuerdas en una: firme con firme y chicote con chicote"
+        "together": "Polinomio de Jones, uniendo las dos cuerdas en una: firme con firme y chicote con chicote",
+        "onward": "Polinomio de Jones, uniendo las dos cuerdas en una: el chicote de cada una con el firme de la otra"
       }
     },
     "tabs": {
@@ -121,7 +123,9 @@
         "post": "Mostrar el poste",
         "ring": "Mostrar la anilla",
         "rope": "Mostrar la otra cuerda",
-        "poles": "Mostrar los palos"
+        "poles": "Mostrar los palos",
+        "bundle": "Mostrar el fardo",
+        "sail": "Mostrar la vela"
       }
     }
   },

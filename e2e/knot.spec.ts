@@ -550,6 +550,7 @@ test('shows the reef knot as two ropes in Nautical, one led round the bight of t
   const canvas = page.getByTestId('rope-canvas');
   await expect(canvas).toHaveAttribute('data-ropes', '2');
   // each rope has its standing part and its tail
+  await expect(page.getByRole('heading', { name: 'Parts of the ropes' })).toBeVisible();
   await expect(page.getByTestId('parts').getByRole('button')).toHaveText([
     'Left standing part',
     'Left tail',
@@ -574,6 +575,10 @@ test('shows the reef knot as two ropes in Nautical, one led round the bight of t
   await expect(page.getByTestId('category')).toHaveText('Binding knot');
   await expect(page.getByTestId('use')).toContainText('To tie the reef points round a sail');
   await expect(page.getByTestId('cautions')).toContainText('It binds; it does not join.');
+  // and it is shown round what it binds: a furled sail, which its ropes go on round
+  await page.getByRole('button', { name: 'Show the sail' }).click();
+  await expect(canvas).toHaveAttribute('data-objects', 'bundle');
+  await expect(canvas).toHaveAttribute('data-ropes', '2');
   // its two ropes joined into one are the square knot: a trefoil and its mirror image
   await page.getByRole('tab', { name: 'Mathematics' }).click();
   await expect(page.getByTestId('crossings')).toHaveText('6');
@@ -582,6 +587,59 @@ test('shows the reef knot as two ropes in Nautical, one led round the bight of t
     '−t^(-3) + t^(-2) − t^(-1) + 3 − t + t^2 − t^3',
   );
   await expect(page.getByTestId('jones-closure')).toHaveCount(0);
+});
+
+test('shows the sheet bend: a bight of the thicker rope, the end of the other led round it, drawn tight by the standing parts', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('idk.discipline', 'nautical'));
+  await page.goto('/knots/sheet-bend');
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-checked', 'ok');
+  const canvas = page.getByTestId('rope-canvas');
+  await expect(canvas).toHaveAttribute('data-ropes', '2');
+  await expect(page.getByTestId('parts').getByRole('button')).toHaveText([
+    'Left standing part',
+    'Left tail',
+    'Right standing part',
+    'Right tail',
+  ]);
+  await expect(steps(page).getByRole('button')).toHaveCount(3);
+  // two ropes of different thickness are drawn tight together
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const tighten = page.getByTestId('tighten');
+  await tighten.click();
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-tightened', '1', { timeout: 30_000 });
+  await expect(canvas).toHaveAttribute('data-ropes', '2');
+  await tighten.click();
+  await page.getByRole('tab', { name: 'Use' }).click();
+  await expect(page.getByTestId('category')).toHaveText('Bend');
+  await expect(page.getByTestId('cautions')).toContainText('on the same side of the knot');
+  await page.getByRole('tab', { name: 'Mathematics' }).click();
+  await expect(page.getByTestId('crossings')).toHaveText('7');
+  await expect(page.getByTestId('jones-together')).toHaveAttribute(
+    'aria-label',
+    't^(-5) − 2t^(-4) + 2t^(-3) − 2t^(-2) + 2t^(-1) − 1 + t',
+  );
+});
+
+test('shows the carrick bend, over and under all the way, its ropes joined each tail to the other standing part', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('idk.discipline', 'decorative'));
+  await page.goto('/knots/carrick-bend');
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-checked', 'ok');
+  await expect(page.getByTestId('rope-canvas')).toHaveAttribute('data-ropes', '2');
+  await expect(steps(page).getByRole('button')).toHaveCount(3);
+  await page.getByRole('tab', { name: 'Use' }).click();
+  await expect(page.getByTestId('category')).toHaveText('Bend');
+  await page.getByRole('tab', { name: 'Mathematics' }).click();
+  await expect(page.getByTestId('crossings')).toHaveText('8');
+  // its ends lie across the knot from each other: joined standing part to standing part, they would cross
+  await expect(page.getByTestId('jones-together')).toHaveCount(0);
+  await expect(page.getByTestId('jones-onward')).toHaveAttribute(
+    'aria-label',
+    't^(-4) − 4t^(-3) + 6t^(-2) − 7t^(-1) + 9 − 7t + 6t^2 − 4t^3 + t^4',
+  );
 });
 
 test('shows the single column tie round its column in Shibari, tied with the bight', async ({ page }) => {

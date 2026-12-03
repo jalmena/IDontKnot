@@ -284,6 +284,158 @@ describe('the reef knot of the library', () => {
   });
 });
 
+/** A knot of the library of two ropes, `left` and `right`, its diagram and the curves of one of its frames. */
+function twoRopes(id: string) {
+  const document = read(`${id}/knot.json`) as KnotDocument;
+  const diagram = documentDiagram(document);
+  if (!diagram) throw new Error(`the ${id} has a diagram`);
+  const curvesOf = (frame: string) => {
+    const found = document.geometry?.frames.find((each) => each.id === frame);
+    if (!found) throw new Error(`the ${id} has a frame "${frame}"`);
+    return framePolylines(document, found);
+  };
+  const passes = (rope: string): string =>
+    strandOf(diagram, rope)
+      .map(([, pass]) => pass[0])
+      .join('');
+  return { document, diagram, curvesOf, passes };
+}
+
+describe('the sheet bend of the library', () => {
+  const { document: sheet, diagram, curvesOf, passes } = twoRopes('sheet-bend');
+
+  it('is a bight of the thicker rope, and the end of the thinner one round it, which crosses itself once', () => {
+    expect(sheet.components.map(({ id, kind, closed, radius }) => [id, kind, closed, radius])).toEqual([
+      ['left', 'rope', false, 0.4],
+      ['right', 'rope', false, 0.55],
+    ]);
+    expect(diagram.crossings).toHaveLength(7);
+    // under the round of the bight, over itself, over its short leg, under both legs, over its long leg, under
+    // itself, over the short leg
+    expect(passes('left')).toBe('uoouuouo');
+    expect(passes('right')).toBe('ououuo');
+    expect(checkDocument(sheet).filter((issue) => issue.level === 'error')).toEqual([]);
+  });
+
+  it('has both its short ends on one side of the knot', () => {
+    const [left, right] = curvesOf('dressed');
+    // the standing parts run along the middle of the knot; the two tails come out below them
+    expect(left?.points.at(-1)?.[1]).toBeLessThan(-1);
+    expect(right?.points.at(-1)?.[1]).toBeLessThan(-1);
+    expect(right?.points[0]?.[1]).toBeGreaterThan(1);
+  });
+
+  it('joined into one rope, standing part to standing part and tail to tail, is a knot the tables give', () => {
+    const joined = joinComponents(diagram, [{ component: 'left' }, { component: 'right', reversed: true }]);
+    expect(isPlanar(joined)).toBe(true);
+    // the polynomial of the knot 6₂, mirrored
+    expect(jonesPolynomial(joined)).toEqual({ '-5': 1, '-4': -2, '-3': 2, '-2': -2, '-1': 2, '0': -1, '1': 1 });
+  });
+
+  it('is tied with the end of the thinner rope, led round the bight, which lies from the beginning', () => {
+    const [method] = sheet.construction?.methods ?? [];
+    if (!method) throw new Error('the sheet bend says how it is tied');
+    expect(checkMethod(sheet, method).filter((issue) => issue.level === 'error')).toEqual([]);
+    expect(method.steps.map((step) => step.actor)).toEqual([
+      ['left', 'end'],
+      ['left', 'end'],
+      ['left', 'end'],
+    ]);
+    // up through the bight, round behind both its legs, and back over it and under itself
+    expect(method.steps.map((step) => step.passes)).toEqual([
+      ['under', 'over'],
+      ['under', 'under'],
+      ['over', 'under', 'over'],
+    ]);
+    expect(method.steps.map((step) => step.result.strands['right']?.length)).toEqual([2, 4, 6]);
+  });
+
+  it('is drawn tight by its standing parts: its short ends are not drawn', () => {
+    for (const frame of sheet.geometry?.frames ?? []) {
+      expect(checkFrame(sheet, frame).filter((issue) => issue.level === 'error')).toEqual([]);
+    }
+    const [tied, tight] = [curvesOf('dressed'), curvesOf('tight')];
+    for (const which of [0, 1]) {
+      const [was, now] = [tied[which]?.points ?? [], tight[which]?.points ?? []];
+      expect(Math.abs(now[0]?.[0] ?? 0)).toBeGreaterThan(Math.abs(was[0]?.[0] ?? 0) + 8);
+      expect(Math.abs(now.at(-1)?.[0] ?? 0)).toBeLessThanOrEqual(Math.abs(was.at(-1)?.[0] ?? 0));
+    }
+    expect(sheet.geometry?.frames.find((each) => each.id === 'tight')?.realises).toBe('topology');
+  });
+});
+
+describe('the carrick bend of the library', () => {
+  const { document: carrick, diagram, curvesOf, passes } = twoRopes('carrick-bend');
+
+  it('is two loops, each crossing itself inside the other, over and under all the way', () => {
+    expect(carrick.components.map(({ id, kind, closed }) => [id, kind, closed])).toEqual([
+      ['left', 'rope', false],
+      ['right', 'rope', false],
+    ]);
+    expect(diagram.crossings).toHaveLength(8);
+    expect(passes('left')).toBe('uouououo');
+    expect(passes('right')).toBe('uouououo');
+    expect(checkDocument(carrick).filter((issue) => issue.level === 'error')).toEqual([]);
+  });
+
+  it('has its short ends across the knot from each other: joined standing part to standing part, it would cross itself', () => {
+    const together = joinComponents(diagram, [{ component: 'left' }, { component: 'right', reversed: true }]);
+    expect(isPlanar(together)).toBe(false);
+    // joined the tail of each to the standing part of the other, it is the knot 8₁₈, as a carrick mat is
+    const onward = joinComponents(diagram, [{ component: 'left' }, { component: 'right' }]);
+    expect(isPlanar(onward)).toBe(true);
+    expect(jonesPolynomial(onward)).toEqual({
+      '-4': 1,
+      '-3': -4,
+      '-2': 6,
+      '-1': -7,
+      '0': 9,
+      '1': -7,
+      '2': 6,
+      '3': -4,
+      '4': 1,
+    });
+  });
+
+  it('is tied with the end of one rope, led round the loop of the other, which lies from the beginning', () => {
+    const [method] = carrick.construction?.methods ?? [];
+    if (!method) throw new Error('the carrick bend says how it is tied');
+    expect(checkMethod(carrick, method).filter((issue) => issue.level === 'error')).toEqual([]);
+    expect(method.steps.map((step) => step.actor[0])).toEqual(['left', 'left', 'left']);
+    expect(method.steps.map((step) => step.passes)).toEqual([
+      ['under', 'under'],
+      ['over', 'under'],
+      ['over', 'under', 'over'],
+    ]);
+    // the loop has met itself from the beginning, and every crossing the end makes with it
+    expect(method.steps.map((step) => step.result.strands['right']?.length)).toEqual([4, 6, 8]);
+  });
+
+  it('is drawn tight by its four ends, and stays flat', () => {
+    for (const frame of carrick.geometry?.frames ?? []) {
+      expect(checkFrame(carrick, frame).filter((issue) => issue.level === 'error')).toEqual([]);
+    }
+    const [tied, tight] = [curvesOf('dressed'), curvesOf('tight')];
+    for (const which of [0, 1]) {
+      const [was, now] = [tied[which]?.points ?? [], tight[which]?.points ?? []];
+      for (const end of [0, -1]) {
+        expect(Math.abs(now.at(end)?.[0] ?? 0)).toBeGreaterThan(Math.abs(was.at(end)?.[0] ?? 0) + 2);
+      }
+    }
+    // where each rope is near the other: the knot, which is no deeper than one rope over another
+    const knot = tight.flatMap((rope, which) =>
+      rope.points.filter((point) =>
+        (tight[1 - which]?.points ?? []).some((other) => Math.hypot(...point.map((x, c) => x - other[c]!)) < 1.3),
+      ),
+    );
+    const extent = (c: number): number =>
+      Math.max(...knot.map((point) => point[c]!)) - Math.min(...knot.map((point) => point[c]!));
+    expect(extent(2)).toBeLessThan(1.6);
+    expect(extent(0)).toBeGreaterThan(2 * extent(2));
+    expect(carrick.geometry?.frames.find((each) => each.id === 'tight')?.realises).toBe('topology');
+  });
+});
+
 describe('laying out a drawing', () => {
   // a loop: the rope goes round and passes over itself once
   const loop: Layout = {

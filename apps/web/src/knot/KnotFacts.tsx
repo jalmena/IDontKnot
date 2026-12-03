@@ -11,10 +11,11 @@ export interface Facts {
   /**
    * The Jones polynomial of the knot with its ends joined, as the core returns it: outside the knot when
    * its ends lie there; or else over the whole knot, and under it. Of two ropes tied together, joined into
-   * one: the start of each to the start of the other, and end to end.
+   * one: the start of each to the start of the other, and end to end; or, where their ends lie the other way
+   * about, the end of each to the start of the other.
    */
   readonly closures: readonly {
-    side: 'outside' | 'over' | 'under' | 'alone' | 'together';
+    side: 'outside' | 'over' | 'under' | 'alone' | 'together' | 'onward';
     value: Readonly<Record<string, number>>;
   }[];
 }
