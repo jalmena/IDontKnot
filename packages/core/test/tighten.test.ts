@@ -391,10 +391,41 @@ describe('several ropes tied together', () => {
     });
   });
 
-  it('are not drawn tight where one is thicker than another, nor where one is closed', () => {
+  it('are drawn tight where one is thicker than another, each kept from the other by half the thickness of each', () => {
     const [left, right] = reef.components;
     if (!left || !right) throw new Error('the reef knot has two ropes');
-    expect(tighteningFrames({ ...reef, components: [left, { ...right, radius: 0.3 }] }, tied)).toEqual([]);
+    // the right rope a little thinner: tied as it is drawn, it keeps clear of the left one
+    const thinner = { ...reef, components: [left, { ...right, radius: 0.4 }] };
+    const frames = tighteningFrames(thinner, tied, { draw: 0, closings: 0, keep: 2 });
+    expect(frames.at(-1)?.id).toBe(TIGHT_FRAME);
+    const document = { ...thinner, geometry: { frames: [tied, ...frames] } };
+    for (const frame of frames) {
+      expect(checkFrame(document, frame).filter((issue) => issue.level === 'error')).toEqual([]);
+    }
+    // and drawn as tight as their thicknesses let them: nearer than two of the thicker would be
+    const [one, other] = framePolylines(document, frames.at(-1) as Frame);
+    let least = Infinity;
+    for (const a of one?.points ?? []) for (const b of other?.points ?? []) least = Math.min(least, between(a, b));
+    expect(least).toBeLessThan(0.98);
+    expect(least).toBeGreaterThan(0.9 * (0.5 + 0.4) - 0.02);
+  });
+
+  it('are not drawn tight where one is closed', () => {
+    const [left, right] = reef.components;
+    if (!left || !right) throw new Error('the reef knot has two ropes');
     expect(tighteningFrames({ ...reef, components: [left, { ...right, closed: true }] }, tied)).toEqual([]);
+  });
+
+  it('with short ends, give up what is in the knot to their standing parts alone: their ends are not drawn', () => {
+    const loose = framePolylines(reef, tied);
+    const frames = tighteningFrames(reef, tied, { draw: 30, closings: 0, keep: 2, shortEnds: true });
+    const tight = framePolylines({ ...reef, geometry: { frames: [tied, ...frames] } }, frames.at(-1) as Frame);
+    tight.forEach((rope, which) => {
+      const [was, now] = [loose[which]?.points ?? [], rope.points];
+      // the start of each rope, its standing part, is drawn out from the knot
+      expect(Math.abs(now[0]?.[0] ?? 0)).toBeGreaterThan(Math.abs(was[0]?.[0] ?? 0) + 1);
+      // and its end comes no further out than it was tied
+      expect(Math.abs(now.at(-1)?.[0] ?? 0)).toBeLessThan(Math.abs(was.at(-1)?.[0] ?? 0) + 0.3);
+    });
   });
 });

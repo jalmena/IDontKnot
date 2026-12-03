@@ -1,0 +1,72 @@
+{
+  "format": "idk-entry",
+  "formatVersion": "0.1.0",
+  "knot": "carrick-bend",
+  "names": {
+    "en": "Carrick bend",
+    "es": "Nudo de carrick"
+  },
+  "category": "bend",
+  "uses": {
+    "nautical": {
+      "text": {
+        "en": "To join two heavy lines or hawsers, too thick and stiff for other bends: it does not jam, wet or after a heavy load. With each end seized to its standing part it stays flat, and goes round a capstan.",
+        "es": "Para unir dos cabos gruesos o estachas, demasiado gruesos y rígidos para otras uniones: no se azoca, ni mojado ni después de una carga fuerte. Con cada chicote ligado a su firme se queda plano, y pasa por un cabrestante."
+      }
+    },
+    "decorative": {
+      "text": {
+        "en": "Flat, as it is tied, it is one of the best known ornamental knots: in mats, in braid and in trimmings.",
+        "es": "Plano, tal como se ata, es uno de los nudos ornamentales más conocidos: en esteras, en trencillas y en pasamanería."
+      }
+    }
+  },
+  "afterLoad": {
+    "en": "It does not jam: after the heaviest load it still opens by hand.",
+    "es": "No se azoca: después de la carga más fuerte se sigue abriendo con la mano."
+  },
+  "cautions": {
+    "en": "Over and under must alternate all the way, and the two short ends come out on opposite sides, across the knot from each other: otherwise it is another knot, and a weaker one. Under a load it turns in on itself and takes a rounder shape, unless each end is seized to its standing part: leave the ends long.",
+    "es": "Por encima y por debajo deben alternarse en todo el recorrido, y los dos chicotes salir por lados opuestos, uno frente al otro a través del nudo: si no, es otro nudo, y más débil. Con carga se vuelve sobre sí mismo y toma una forma más redonda, salvo que cada chicote se ligue a su firme: deja los chicotes largos."
+  },
+  "parts": {
+    "left-standing-part": {
+      "en": "Left standing part",
+      "es": "Firme izquierdo"
+    },
+    "left-tail": {
+      "en": "Left tail",
+      "es": "Chicote izquierdo"
+    },
+    "right-standing-part": {
+      "en": "Right standing part",
+      "es": "Firme derecho"
+    },
+    "right-tail": {
+      "en": "Right tail",
+      "es": "Chicote derecho"
+    }
+  },
+  "methods": {
+    "round-a-loop": {
+      "name": {
+        "en": "Round a loop",
+        "es": "Alrededor de un bucle"
+      },
+      "steps": {
+        "under-loop": {
+          "en": "Make a loop in one rope, its end under its standing part, and leave it lying. Lay the end of the other under the loop, right across it.",
+          "es": "Haz un bucle con una cuerda, con el chicote por debajo de su firme, y déjalo quieto. Pasa el chicote de la otra por debajo del bucle, de lado a lado."
+        },
+        "round-ends": {
+          "en": "Take it over the standing part of the loop and under its end.",
+          "es": "Llévalo por encima del firme del bucle y por debajo de su chicote."
+        },
+        "back-across": {
+          "en": "Lead it back across the loop: over one side, under itself and over the other side. It comes out across the knot from the other end.",
+          "es": "Vuelve a cruzar el bucle: por encima de un lado, por debajo de sí mismo y por encima del otro lado. Sale frente al otro chicote, a través del nudo."
+        }
+      }
+    }
+  }
+}

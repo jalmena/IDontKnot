@@ -89,6 +89,12 @@ export interface TightenOptions {
   /** How many times at most, last, the rope round each hole the knot leaves, seen from the front, is drawn into it. */
   readonly closings?: number;
   /**
+   * Whether the far end of each rope keeps its length, as the short end of a bend does, which no load draws:
+   * what the knot gives up then runs out into the start of each rope alone, its standing part. Otherwise it
+   * runs out into both ends.
+   */
+  readonly shortEnds?: boolean;
+  /**
    * For a knot tied in a bight: how far its pair runs on beyond the knot before its eye, once tight, in diameters,
    * as a small eye is drawn up against its knot. Otherwise as far as it did as tied.
    */
@@ -244,13 +250,21 @@ export function holesSeen(
   return holesOf([[points, s]], radius, options);
 }
 
-/** The holes several ropes leave between them seen from the front, as `holesSeen` sees those of one; `leaveOut` is of the first. */
+/**
+ * The holes several ropes leave between them seen from the front, as `holesSeen` sees those of one; `leaveOut` is
+ * of the first. `radii` says how thick each is, where they are not all of one thickness: the narrowest hole
+ * that is seen is then measured against the thinnest of them.
+ */
 function holesOf(
   ropes: readonly (readonly [points: readonly Point3[], s: readonly number[]])[],
   radius: number,
   options: { readonly leaveOut?: readonly [number, number]; readonly around?: readonly Rod[] } = {},
+  radii?: readonly number[],
 ): { readonly area: number; readonly holes: readonly Hole[] } {
-  const d = 2 * radius;
+  const across = ropes.map((_, which) => 2 * (radii?.[which] ?? radius));
+  // measured against the thinnest rope, and with room round the knot for the thickest
+  const d = Math.min(...across);
+  const widest = Math.max(...across);
   const margin = (NARROWEST / 2) * d;
   const skip = options.leaveOut;
   const kept = ropes.map(([points, s], which) =>
@@ -260,11 +274,12 @@ function holesOf(
   const knot = ropes.map((): [low: number, high: number] => [Infinity, -Infinity]);
   ropes.forEach(([points, s], a) => {
     const [mine, own] = [kept[a] as boolean[], knot[a] as [number, number]];
+    const thick = across[a] as number;
     for (let i = 0; i < points.length; i++) {
       if (!mine[i]) continue;
       for (let j = i + 1; j < points.length; j++) {
-        if (!mine[j] || (s[j] as number) - (s[i] as number) < 1.6 * d) continue;
-        if (size(sub(points[i] as Point3, points[j] as Point3)) < 1.3 * d) {
+        if (!mine[j] || (s[j] as number) - (s[i] as number) < 1.6 * thick) continue;
+        if (size(sub(points[i] as Point3, points[j] as Point3)) < 1.3 * thick) {
           [own[0], own[1]] = [Math.min(own[0], s[i] as number), Math.max(own[1], s[j] as number)];
         }
       }
@@ -274,8 +289,9 @@ function holesOf(
           kept[b] as boolean[],
           knot[b] as [number, number],
         ];
+        const near = 1.3 * ((thick + (across[b] as number)) / 2);
         for (let j = 0; j < others.length; j++) {
-          if (!theirs[j] || size(sub(points[i] as Point3, others[j] as Point3)) >= 1.3 * d) continue;
+          if (!theirs[j] || size(sub(points[i] as Point3, others[j] as Point3)) >= near) continue;
           [own[0], own[1]] = [Math.min(own[0], s[i] as number), Math.max(own[1], s[i] as number)];
           [other[0], other[1]] = [Math.min(other[0], t[j] as number), Math.max(other[1], t[j] as number)];
         }
@@ -286,8 +302,9 @@ function holesOf(
   let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
   ropes.forEach(([points, s], a) => {
     const [low, high] = knot[a] as [number, number];
+    const thick = across[a] as number;
     points.forEach((point, i) => {
-      if (!(kept[a] as boolean[])[i] || (s[i] as number) < low - d || (s[i] as number) > high + d) return;
+      if (!(kept[a] as boolean[])[i] || (s[i] as number) < low - thick || (s[i] as number) > high + thick) return;
       [x0, x1, y0, y1] = [
         Math.min(x0, point[0]),
         Math.max(x1, point[0]),
@@ -296,7 +313,7 @@ function holesOf(
       ];
     });
   });
-  [x0, x1, y0, y1] = [x0 - 2 * d, x1 + 2 * d, y0 - 2 * d, y1 + 2 * d];
+  [x0, x1, y0, y1] = [x0 - 2 * widest, x1 + 2 * widest, y0 - 2 * widest, y1 + 2 * widest];
   const cell = HOLE_CELL * d;
   const [w, h] = [Math.ceil((x1 - x0) / cell), Math.ceil((y1 - y0) / cell)];
   const solid = new Uint8Array(w * h);
@@ -323,7 +340,8 @@ function holesOf(
   ropes.forEach(([points], a) => {
     const mine = kept[a] as boolean[];
     for (let i = 0; i + 1 < points.length; i++) {
-      if (mine[i] && mine[i + 1]) paint(points[i] as Point3, points[i + 1] as Point3, radius + margin);
+      if (mine[i] && mine[i + 1])
+        paint(points[i] as Point3, points[i + 1] as Point3, (across[a] as number) / 2 + margin);
     }
   });
   for (const rod of options.around ?? []) paint(rod.from, rod.to, rod.radius + margin);
@@ -375,10 +393,14 @@ export function tighten(
   return { spacing, shapes };
 }
 
-/** A line that is drawn tight: its centerline, and the material coordinate of each of its points. */
+/**
+ * A line that is drawn tight: its centerline, and the material coordinate of each of its points. And, of a line
+ * drawn tight with another, its radius where it is not the other's.
+ */
 interface Line {
   readonly points: readonly Point3[];
   readonly s: readonly number[];
+  readonly radius?: number;
 }
 
 /**
@@ -387,9 +409,11 @@ interface Line {
  * nothing, the middle of two strands of that rope side by side, flat, that far on either side of it: the
  * strands bear on the strands of the other stretches of the pair, and it is as wide as the two of them.
  *
- * Or several ropes of one thickness, the first and `others`, drawn tight together: each is followed by its own
- * particles, one rope after another in every shape, bears on the others as on itself, and is drawn by its own
- * two ends. `ranges` says which particles are of each, from which to which, and `spacings` how far apart they are.
+ * Or several ropes, the first and `others`, drawn tight together: each is followed by its own particles, one
+ * rope after another in every shape, bears on the others as on itself, and is drawn by its own two ends. Each
+ * may be of its own thickness: its particles are as far apart as it is thick, it bends as tightly as a rope
+ * of its thickness may, and two ropes come as near as half the thickness of each. `ranges` says which
+ * particles are of each, from which to which, and `spacings` how far apart they are.
  */
 function drawnTight(
   points: readonly Point3[],
@@ -411,8 +435,15 @@ function drawnTight(
   // how wide the line is, across: the rope, or the pair side by side; its bends are measured against it
   const wide = d + 2 * ribbon;
   const lines: readonly Line[] = [{ points, s }, ...others];
+  // how thick each line is: the first as `radius` says, another as it says itself
+  const thick = lines.map((line, which) => (which === 0 ? d : 2 * (line.radius ?? radius)));
+  const thinnest = Math.min(...thick);
   const lengths = lines.map((line) => line.s[line.s.length - 1] ?? 0);
-  const counts = lengths.map((length) => Math.max(Math.round(length / ((options.spacing ?? 0.25) * d)), 8));
+  // the particles of each line are as far apart as it is thick: there are as many of them to a diameter of every
+  // line, and what is counted in particles along one is as many diameters along another
+  const counts = lengths.map((length, which) =>
+    Math.max(Math.round(length / ((options.spacing ?? 0.25) * (thick[which] as number))), 8),
+  );
   const spacings = lengths.map((length, which) => length / (counts[which] as number));
   // the particles of each line, from its first to its last: one line after another
   const ranges: (readonly [first: number, last: number])[] = [];
@@ -425,12 +456,17 @@ function drawnTight(
   const h = spacings[0] as number;
   const lineOf = new Int32Array(n + 1);
   const [firstOf, lastOf, apartOf] = [new Int32Array(n + 1), new Int32Array(n + 1), new Float64Array(n + 1)];
+  // how thick the rope of each particle is
+  const thickOf = new Float64Array(n + 1);
   ranges.forEach(([first, last], which) => {
     lineOf.fill(which, first, last + 1);
     firstOf.fill(first, first, last + 1);
     lastOf.fill(last, first, last + 1);
     apartOf.fill(spacings[which] as number, first, last + 1);
+    thickOf.fill(thick[which] as number, first, last + 1);
   });
+  /** How far apart the middles of the ropes of two particles are when they touch: half the thickness of each. */
+  const gap = (i: number, j: number): number => ((thickOf[i] as number) + (thickOf[j] as number)) / 2;
   /** Whether the particles so many before a particle and after it are of its line. */
   const within = (i: number, m: number): boolean => i - m >= (firstOf[i] as number) && i + m <= (lastOf[i] as number);
   /**
@@ -444,7 +480,7 @@ function drawnTight(
   const held = BEND_HELD * sharpest;
   const rods = options.around ?? [];
   // the rope may be pressed against a thing as it is against itself
-  const off = (rod: Rod): number => rod.radius + radius * nearest;
+  const off = (rod: Rod, i: number): number => rod.radius + ((thickOf[i] as number) / 2) * nearest;
   /** The point of the axis of a rod nearest to a point. */
   const onAxis = (point: Point3, rod: Rod): Particle => {
     const axis = sub(rod.to, rod.from);
@@ -502,7 +538,8 @@ function drawnTight(
   };
   // how tightly the line may bend at a particle: as a rope of its width; or, a pair lying on a thing, as its inner
   // strand may
-  const widthAt = (i: number): number => (lies ? d + 2 * ribbon * (inPlane[i] ?? 1) : wide);
+  const widthAt = (i: number): number =>
+    lies ? d + 2 * ribbon * (inPlane[i] ?? 1) : (thickOf[i] as number) + 2 * ribbon;
   /**
    * The way from one particle of the line to another where they are nearest: from the one to the other for a
    * rope, and for a pair from a strand of the one to the nearest strand of the other.
@@ -664,6 +701,9 @@ function drawnTight(
     }
   };
 
+  // within what distance, squared, two particles are looked at as near each other, by the lines they are of
+  const reaches = thick.map((one) => thick.map((other) => ((one + other) / 2 + 2 * ribbon + 0.2) ** 2));
+
   /** Moves the particles towards keeping the rules of a rope. */
   const relax = (q: Particle[], sweeps: number): void => {
     // the knot, which lies as on a table; its ends are drawn straight
@@ -681,12 +721,13 @@ function drawnTight(
       couple[1] = nearestTo;
     }
     const pairs: [number, number][] = [];
-    const reach = (wide + 0.2) ** 2;
     for (let i = 0; i <= n; i++) {
       const a = q[i] as Particle;
+      const mine = reaches[lineOf[i] as number] as number[];
       for (let j = beyond(i, neighbours); j <= n; j++) {
         const b = q[j] as Particle;
-        if ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 < reach) pairs.push([i, j]);
+        if ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 < (mine[lineOf[j] as number] as number))
+          pairs.push([i, j]);
       }
     }
     for (let k = 0; k < sweeps; k++) {
@@ -745,7 +786,7 @@ function drawnTight(
         }
       }
       // and, last of all, it does not pass through itself, nor into what it is tied round
-      for (let again = 0; again < 3; again++) for (const [i, j] of pairs) bear(q, i, j, (nearest + SPARE) * d);
+      for (let again = 0; again < 3; again++) for (const [i, j] of pairs) bear(q, i, j, (nearest + SPARE) * gap(i, j));
       // the two strands of a doubled rope lie together, side by side
       for (const [i, j, most] of couples) {
         together(q, i, j, most);
@@ -756,9 +797,9 @@ function drawnTight(
         if (free(j)) b[2] = (b[2] as number) + (middle - (b[2] as number)) * FLAT;
       }
       for (const rod of rods) {
-        const clear = off(rod) + SPARE * d;
         for (let i = 0; i <= n; i++) {
           if (!free(i)) continue;
+          const clear = off(rod, i) + SPARE * (thickOf[i] as number);
           const point = q[i] as Particle;
           const centre = onAxis(point, rod);
           const away = sub(point, centre);
@@ -787,7 +828,11 @@ function drawnTight(
     for (let i = 0; i <= n; i++) {
       const own = found[lineOf[i] as number] as [number, number];
       if (
-        rods.some((rod) => size(sub(q[i] as Particle, onAxis(q[i] as Particle, rod))) < 1.08 * (rod.radius + radius))
+        rods.some(
+          (rod) =>
+            size(sub(q[i] as Particle, onAxis(q[i] as Particle, rod))) <
+            1.08 * (rod.radius + (thickOf[i] as number) / 2),
+        )
       ) {
         own[0] = Math.min(own[0], i);
         own[1] = Math.max(own[1], i);
@@ -796,7 +841,7 @@ function drawnTight(
       for (let j = beyond(i, neighbours); j <= n; j++) {
         // the other strand of a doubled rope, lying beside it, is not a knot
         if (fellow >= 0 && Math.abs(j - fellow) < neighbours) continue;
-        if (!nearer(q, i, j, 1.08 * d)) continue;
+        if (!nearer(q, i, j, 1.08 * gap(i, j))) continue;
         if (lineOf[j] === lineOf[i]) {
           const itself = alone[lineOf[i] as number] as [number, number];
           itself[0] = Math.min(itself[0], i);
@@ -825,7 +870,9 @@ function drawnTight(
   const knot = (q: Particle[]): [first: number, last: number][] => touching(q).knot;
   /** The particle at the middle of each of those stretches, from which its line is laid again. */
   const middlesOf = (stretches: readonly (readonly [number, number])[]): number[] =>
-    stretches.map(([first, last]) => Math.round((first + last) / 2));
+    // or, where the far end of each rope keeps its length, the last particle of its knot: all that the knot
+    // gives up is then before it, and runs out into the start of the rope
+    stretches.map(([first, last]) => (options.shortEnds ? last : Math.round((first + last) / 2)));
 
   /**
    * The particles of each line at their distances along its polyline, from the place of one of them; what is over
@@ -902,7 +949,7 @@ function drawnTight(
             v[2] * line[0] - v[0] * line[2],
             v[0] * line[1] - v[1] * line[0],
           ]);
-          near = off / long <= NEARLY * d;
+          near = off / long <= NEARLY * (thickOf[end] as number);
         }
         if (!near) break;
         run = k;
@@ -938,10 +985,10 @@ function drawnTight(
     lay(q);
     for (let i = 0; i <= n; i++) {
       for (let j = beyond(i, neighbours); j <= n; j++) {
-        if (nearer(q, i, j, nearest * d)) return false;
+        if (nearer(q, i, j, nearest * gap(i, j))) return false;
       }
       for (const rod of rods)
-        if (size(sub(q[i] as Particle, onAxis(q[i] as Particle, rod))) < off(rod) - 1e-6) return false;
+        if (size(sub(q[i] as Particle, onAxis(q[i] as Particle, rod))) < off(rod, i) - 1e-6) return false;
     }
     for (const [which, [lo, hi]] of ranges.entries()) {
       const each = spacings[which] as number;
@@ -951,7 +998,7 @@ function drawnTight(
       ).points;
       for (let i = 1; i < fine.length - 1; i++) {
         // a pair lying on a thing is held by its strands, each of which is tried below: its middle line only as one rope
-        const limit = lies ? sharpest * d : sharpest * wide;
+        const limit = lies ? sharpest * d : sharpest * ((thick[which] as number) + 2 * ribbon);
         if (bend(fine[i - 1] as Point3, fine[i] as Point3, fine[i + 1] as Point3) < limit) return false;
       }
     }
@@ -1043,6 +1090,8 @@ function drawnTight(
   // how much rope is in the knot at each draw
   const knotted: number[] = [];
   const most = options.draw ?? DRAWS;
+  // an end that keeps its length is not drawn: it is held by nothing but the knot
+  const byBothEnds = options.drawnBy !== 'start' && !options.shortEnds;
   while (drawn < most && pull > LEAST_PULL * d) {
     const stretches = knot(p);
     // each line is drawn by its own two ends, from a little beside its knot
@@ -1071,13 +1120,13 @@ function drawnTight(
       const which = lineOf[i] as number;
       const [a, b] = drawnFrom[which] as readonly [number, number];
       const [start, end] = ways[which] as readonly [Particle, Particle];
-      const way = i <= a ? start : i >= b && options.drawnBy !== 'start' ? end : null;
+      const way = i <= a ? start : i >= b && byBothEnds ? end : null;
       return way ? [point[0] + way[0] * pull, point[1] + way[1] * pull, point[2] + way[2] * pull] : [...point];
     });
     // the end, if it does not draw, is left free
     drawnFrom.forEach(([a, b], which) => {
       grippedTo[which] = a;
-      grippedFrom[which] = options.drawnBy === 'start' ? (ranges[which] as readonly [number, number])[1] + 1 : b;
+      grippedFrom[which] = byBothEnds ? b : (ranges[which] as readonly [number, number])[1] + 1;
     });
     relax(q, quiet.length > 0 ? 10 : 40);
     letGo();
@@ -1127,6 +1176,7 @@ function drawnTight(
               ranges.map(([lo, hi], which) => drawnOf(p.slice(lo, hi + 1), spacings[which] as number)),
               radius,
               { ...(leaveOut ? { leaveOut } : {}), around: rods },
+              thick.map((each) => each / 2),
             );
       if (seen.area < NO_HOLE * d * d) break;
       // the rope may be too thick, or the knot too locked, to close them: then it is left as it is
@@ -1134,10 +1184,11 @@ function drawnTight(
       const middles = middlesOf(knot(p));
       let q = p.map((point): Particle => [...point]);
       for (const hole of seen.holes) {
-        const reach = Math.sqrt(hole.area / Math.PI) + radius + ribbon + BORDER * d;
         // only the rope round it moves, and not an eye: it would be drawn shut
         for (let i = 1; i < n; i++) {
           if (still(i) || stays(i) || !within(i, 1)) continue;
+          const across = thickOf[i] as number;
+          const reach = Math.sqrt(hole.area / Math.PI) + across / 2 + ribbon + BORDER * across;
           const [x, y] = [hole.x - (p[i]![0] as number), hole.y - (p[i]![1] as number)];
           const away = Math.hypot(x, y);
           if (away > reach || away < 1e-9) continue;
@@ -1210,7 +1261,7 @@ function drawnTight(
     seen(initial, firstLaid),
     taken.map((shape, k) => seen(shape, laid[k] as Point3[])),
     options.keep ?? 11,
-    d,
+    thinnest,
     lines.length > 1 ? ranges : undefined,
   );
   return {
@@ -2039,17 +2090,19 @@ function controlPoints(shape: readonly Point3[], spacing: number, length: number
  * The frames that the knot of a document passes through as it is tightened from one of its frames: a few
  * on the way and, last, the tightest, which says it realises the topology if the frame it started from
  * does. Only for a document of open ropes, with or without straight rigid things they are tied round,
- * which stay where they are: one rope; or several of one thickness, drawn tight together, each by its two
- * ends, none of them doubled nor with an eye. For any other, nothing.
+ * which stay where they are: one rope; or several, each of its own thickness, drawn tight together, each by
+ * its two ends, none of them doubled nor with an eye. For any other, nothing.
  */
 export function tighteningFrames(document: KnotDocument, start: Frame, options: TightenOptions = {}): Frame[] {
   const ropes = document.components.filter((component) => component.kind === 'rope');
   const [rope] = ropes;
-  if (!rope || ropes.some((each) => each.closed || !each.length || each.radius !== rope.radius)) return [];
+  if (!rope || ropes.some((each) => each.closed || !each.length)) return [];
   const curves = framePolylines(document, start);
   const lines = ropes.flatMap((each) => curves.filter((candidate) => candidate.id === each.id));
-  const [curve, ...others] = lines;
+  const [curve, ...rest] = lines;
   if (!curve || lines.length !== ropes.length) return [];
+  // each of the other ropes as thick as it says
+  const others = rest.map((line, k) => ({ points: line.points, s: line.s, radius: ropes[k + 1]?.radius ?? 0.5 }));
   const together = ropes.length > 1;
   const rigid = document.components.filter((component) => component.kind === 'rigid');
   const around = rigid.flatMap((thing): Rod[] => {

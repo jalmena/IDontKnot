@@ -34,8 +34,10 @@ export interface Tightening {
   readonly windows: readonly Window[];
   /** The seconds it takes to be tightened at the speed of one: the more the knot changes, the longer. */
   readonly seconds: number;
-  /** The thickness of the rope. */
+  /** The thickness of the rope: of the first, of several. */
   readonly diameter: number;
+  /** And the thickness of each rope. */
+  readonly diameters: readonly number[];
 }
 
 /** A box in the x-y plane, by its middle and its size. */
@@ -196,7 +198,17 @@ function work(document: KnotDocument): Tightening | null {
     }
   }
   const seconds = SECONDS * Math.min(Math.max(Math.sqrt(swept / SWEPT), 1), SLOWEST);
-  return { ropes: ropes.map((each) => each.id), shapes, ranges, counts, windows, entries, seconds, diameter: d };
+  return {
+    ropes: ropes.map((each) => each.id),
+    shapes,
+    ranges,
+    counts,
+    windows,
+    entries,
+    seconds,
+    diameter: d,
+    diameters: ropes.map((each) => 2 * (each.radius ?? 0.5)),
+  };
 }
 
 /** The same curve as so many stretches of equal length. */
@@ -334,7 +346,7 @@ export function shapeAt(tightening: Tightening, amount: number): Point3[][] {
       through(p0[2], point[2], p2[2], p3[2]),
     ];
   });
-  keptApart(points, a, b, t, tightening.diameter, tightening.ranges);
+  keptApart(points, a, b, t, tightening.diameters, tightening.ranges);
   return tightening.ranges.map(([first, last], which) =>
     evenly(points.slice(first, last + 1), tightening.counts[which] as number),
   );
@@ -358,24 +370,29 @@ const MOST_PASSES = 12;
  * but a point going straight from its place in one to its place in the next may go through another strand.
  * Two places of the rope that come too near are moved apart, along the way they lie apart in the two shapes
  * either side, so that each stays on the side of the other it is on in both. Changes `points`. `ranges` says
- * which points are of each rope, of several: a rope is kept out of the others as out of itself.
+ * which points are of each rope, of several, and `diameters` how thick each is: a rope is kept out of the
+ * others as out of itself, two places as near as half the thickness of each of their ropes.
  */
 function keptApart(
   points: Point3[],
   a: readonly Point3[],
   b: readonly Point3[],
   t: number,
-  d: number,
+  diameters: readonly number[],
   ranges: readonly (readonly [first: number, last: number])[],
 ): void {
   const n = points.length;
   if (n < 3) return;
   const ropeOf = new Int32Array(n);
   ranges.forEach(([first, last], which) => ropeOf.fill(which, first, last + 1));
-  const least = NEAREST * d;
-  const step = Math.hypot(...[0, 1, 2].map((c) => (points[1] as Point3)[c]! - (points[0] as Point3)[c]!)) || d;
-  // nearer than this along the rope, two places are neighbours, and may be as near as they like
-  const neighbours = Math.ceil((0.95 * Math.PI * d) / step);
+  const thick = ranges.map((_, which) => diameters[which] ?? diameters[0] ?? 1);
+  // how near two places may come, by the ropes they are of; and the most that is, which the boxes are as wide as
+  const nearest = thick.map((one) => thick.map((other) => NEAREST * ((one + other) / 2)));
+  const least = Math.max(...nearest.flat());
+  const step =
+    Math.hypot(...[0, 1, 2].map((c) => (points[1] as Point3)[c]! - (points[0] as Point3)[c]!)) || (thick[0] as number);
+  // nearer than this along its rope, two places are neighbours, and may be as near as they like
+  const neighbours = thick.map((each) => Math.ceil((0.95 * Math.PI * each) / step));
   for (let pass = 0; pass < MOST_PASSES; pass++) {
     // the boxes the points are in, each as wide as two places may be near: numbered, so that a box and those
     // round it are found without writing their names
@@ -432,12 +449,14 @@ function keptApart(
               j = next[j] as number
             ) {
               // each pair once; and of one rope, only places that are not neighbours along it
-              if (j <= i || (j < i + neighbours && ropeOf[j] === ropeOf[i])) continue;
+              const rope = ropeOf[i] as number;
+              if (j <= i || (ropeOf[j] === rope && j < i + (neighbours[rope] as number))) continue;
+              const near = (nearest[rope] as number[])[ropeOf[j] as number] as number;
               const [p, q] = [points[i] as Point3, points[j] as Point3];
               const now = [q[0] - p[0], q[1] - p[1], q[2] - p[2]] as const;
               // plainly too far, told without a root; and then exactly
-              if (now[0] * now[0] + now[1] * now[1] + now[2] * now[2] > least * least * 1.000001) continue;
-              if (Math.hypot(...now) >= least) continue;
+              if (now[0] * now[0] + now[1] * now[1] + now[2] * now[2] > near * near * 1.000001) continue;
+              if (Math.hypot(...now) >= near) continue;
               // the way they lie apart in the shapes either side
               const [ai, aj, bi, bj] = [a[i], a[j], b[i], b[j]] as Point3[];
               const way = [0, 1, 2].map((c) => mix(aj![c]! - ai![c]!, bj![c]! - bi![c]!, t)) as [
@@ -453,7 +472,7 @@ function keptApart(
                 Math.hypot(...[0, 1, 2].map((c) => aj![c]! - ai![c]!)),
                 Math.hypot(...[0, 1, 2].map((c) => bj![c]! - bi![c]!)),
               ];
-              const allowed = Math.min(least, mix(inA, inB, t));
+              const allowed = Math.min(near, mix(inA, inB, t));
               if (apart >= allowed) continue;
               const push = (allowed - apart) / 2;
               const [ux, uy, uz] = [unit[0]! * push, unit[1]! * push, unit[2]! * push];
