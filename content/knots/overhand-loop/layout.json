@@ -224,7 +224,9 @@
     }
   ],
   "tightening": {
-    "paired": true
+    "paired": true,
+    "nearest": 0.8,
+    "eye": 0
   },
   "method": {
     "id": "with-the-bight",

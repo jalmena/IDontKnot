@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checkDocument,
   checkFrame,
+  diagramFromGeometry,
   framePolylines,
   holesSeen,
   TIGHT_FRAME,
@@ -227,6 +228,28 @@ describe('tightening a knot tied in a bight', () => {
     expect(bends).toBeGreaterThan(100);
     expect(tucked / bends).toBeGreaterThan(0.95);
   });
+
+  it.each(['figure-eight-loop', 'overhand-loop'])(
+    'draws the eye of the %s up against its knot: little of its pair runs on between them',
+    (id) => {
+      const document = read(`../../../content/knots/${id}/knot.json`) as KnotDocument;
+      const tightest = document.geometry?.frames.find((frame) => frame.id === TIGHT_FRAME) as Frame;
+      const [line] = framePolylines(document, tightest);
+      const bight = document.parts?.find((part) => part.type === 'eye');
+      const d = 2 * (document.components[0]?.radius ?? 0.5);
+      if (!line || !bight) throw new Error(`${id} has a rope and an eye`);
+      // where along the rope it meets its crossings
+      const met = (diagramFromGeometry([line]).visits[line.id] ?? []).map(({ at }) => {
+        const i = Math.min(Math.floor(at), line.s.length - 2);
+        return (line.s[i] as number) + (at - i) * ((line.s[i + 1] as number) - (line.s[i] as number));
+      });
+      // from the last crossing on each strand to the eye, both together: drawn tight with as much of the pair
+      // as it was tied with, some twelve diameters
+      const before = bight.from - Math.max(...met.filter((s) => s < bight.from));
+      const after = Math.min(...met.filter((s) => s > bight.to)) - bight.to;
+      expect((before + after) / d).toBeLessThan(5);
+    },
+  );
 });
 
 describe('the holes a rope leaves seen from the front', () => {
@@ -282,6 +305,7 @@ describe('a knot of one rope drawn tight', () => {
     'double-overhand',
     'figure-eight',
     'figure-eight-loop',
+    'overhand-loop',
     'bowline',
     'clove-hitch',
     'larks-head',

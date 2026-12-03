@@ -88,6 +88,11 @@ export interface TightenOptions {
   readonly towards?: { readonly start?: Point3; readonly end?: Point3 };
   /** How many times at most, last, the rope round each hole the knot leaves, seen from the front, is drawn into it. */
   readonly closings?: number;
+  /**
+   * For a knot tied in a bight: how far its pair runs on beyond the knot before its eye, once tight, in diameters,
+   * as a small eye is drawn up against its knot. Otherwise as far as it did as tied.
+   */
+  readonly eye?: number;
 }
 
 /** A straight rigid thing: the two ends of its axis, and its radius. */
@@ -1880,7 +1885,10 @@ function tightenInBight(
   };
   const tied: readonly Point3[] = core.shapes[0] ?? middle;
   // and at least so far that it leaves the last crossing before it comes to the eye
-  const toEye = Math.max(tied.length - knotEnd(tied), Math.round((4 * (half + radius)) / (core.spacing || 1)));
+  const toEye =
+    options.eye !== undefined
+      ? Math.round((options.eye * d) / (core.spacing || 1))
+      : Math.max(tied.length - knotEnd(tied), Math.round((4 * (half + radius)) / (core.spacing || 1)));
   const eye = p.slice(m - 1, last + 1);
   // the way the pair leaves the knot for the eye, as tied
   const outOfEye = from(middle[m - 1] as Point3, middle[Math.max(m - 1 - SPAN, 0)] as Point3);
