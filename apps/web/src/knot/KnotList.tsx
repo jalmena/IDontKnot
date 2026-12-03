@@ -7,6 +7,7 @@ import type { RopeMaterialId } from '../viewer/materials.ts';
 import { pictureOf } from '../viewer/pictures.ts';
 import { useRope } from '../viewer/RopeChoice.tsx';
 import { CATEGORY_IDS, type DisciplineId } from '../disciplines.ts';
+import { edgeScrolling } from './edgeScroll.ts';
 import { inLanguage, KNOTS, type LibraryKnot } from './library.ts';
 import { centredOn, fitOf, ropesOf, shownFrame, thingsOf } from './shape.ts';
 
@@ -55,7 +56,10 @@ export function KnotList({ open, discipline }: Props) {
     if (knots.length === 0) return null;
     return (
       <nav className="shelf shelf--rail" aria-label={t('library.all')}>
-        <ul className="cards">{knots.map(card)}</ul>
+        {/* held near one of its ends, the mouse scrolls the row that way */}
+        <ul className="cards" ref={edgeScrolling}>
+          {knots.map(card)}
+        </ul>
       </nav>
     );
   }
