@@ -49,8 +49,11 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - In the core, ropes of different thickness tied together are drawn tight together: each bends as tightly as a rope of its thickness may, and two ropes come as near as half the thickness of each. And a tightening may leave the far end of each rope alone, as the short ends of a bend, which no load draws (`shortEnds`): what the knot gives up then runs out into the standing parts alone.
 - The panel of a knot of several ropes says "Parts of the ropes".
 - The row of knots under a knot scrolls by itself while the mouse is held near one of its ends, faster the nearer, gathering speed and losing it over a moment: not for a finger, which scrolls it itself, nor for a person who has asked for less movement.
+- The overhand loop, in Shibari (Gaza simple in Spanish): an overhand knot tied with the rope doubled, by its bight, which is left as a small eye beyond the knot. Its two strands lie side by side all the way, tied and tight. It is tied with the bight in two steps, and drawn tight hard, its rope pressed a fifth thinner where it bears on itself, and its eye, which keeps its size, drawn up against the knot. With its ends joined it is not knotted: the doubled rope bounds a strip.
 
 ### Changed
+
+- The figure-eight loop is drawn tighter, as the overhand loop is: its rope pressed a fifth thinner where it bears on itself, where a tenth was, and its eye, which keeps its size, drawn up against the knot, where some six diameters of its pair ran on between them. In the core, a knot tied in a bight may say how far its pair runs on beyond the knot before its eye, once tight.
 
 - A post is drawn as thick as the knot was tied round, where every post was drawn at one size: the timber hitch's is a little thicker, as it was laid.
 - Checking that a rope does not pass through itself looks only at the points of it near each other, where it compared every point with every other: a frame of a long rope is checked several times faster.
