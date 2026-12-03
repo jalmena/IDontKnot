@@ -48,6 +48,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The reef knot is shown, when asked for in its Use tab, round what it binds: a furled sail in Nautical, a parcel in brown paper in General. Its two standing parts go on round it, under it, to meet.
 - In the core, ropes of different thickness tied together are drawn tight together: each bends as tightly as a rope of its thickness may, and two ropes come as near as half the thickness of each. And a tightening may leave the far end of each rope alone, as the short ends of a bend, which no load draws (`shortEnds`): what the knot gives up then runs out into the standing parts alone.
 - The panel of a knot of several ropes says "Parts of the ropes".
+- The row of knots under a knot scrolls by itself while the mouse is held near one of its ends, faster the nearer, gathering speed and losing it over a moment: not for a finger, which scrolls it itself, nor for a person who has asked for less movement.
 - The overhand loop, in Shibari (Gaza simple in Spanish): an overhand knot tied with the rope doubled, by its bight, which is left as a small eye beyond the knot. Its two strands lie side by side all the way, tied and tight. It is tied with the bight in two steps, and drawn tight hard, its rope pressed a fifth thinner where it bears on itself, and its eye, which keeps its size, drawn up against the knot. With its ends joined it is not knotted: the doubled rope bounds a strip.
 
 ### Changed
