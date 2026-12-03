@@ -515,6 +515,142 @@ describe('the carrick bend of the library', () => {
   });
 });
 
+describe('the granny knot of the library', () => {
+  const { document: granny, diagram, curvesOf, passes } = twoRopes('granny-knot');
+
+  it('is the two hooked bights of a reef knot, each rope over and under in turn all the way', () => {
+    expect(granny.components.map(({ id, kind, closed }) => [id, kind, closed])).toEqual([
+      ['left', 'rope', false],
+      ['right', 'rope', false],
+    ]);
+    expect(diagram.crossings).toHaveLength(6);
+    // the reef knot's ropes pass 'uouuou' and 'ouoouo': the second half of each is the other way
+    expect(passes('left')).toBe('uououo');
+    expect(passes('right')).toBe('uououo');
+    expect(checkDocument(granny).filter((issue) => issue.level === 'error')).toEqual([]);
+  });
+
+  it('has each end across the knot from its own standing part: the right rope is the left one turned half round', () => {
+    const [left, right] = curvesOf('dressed');
+    const [from, to] = [left?.points[0] as Point3, left?.points.at(-1) as Point3];
+    // the left rope comes in below and goes out above; the right one comes in above and goes out below
+    expect(from[1]).toBeLessThan(-0.5);
+    expect(to[1]).toBeGreaterThan(0.5);
+    expect(right?.points[0]?.[0]).toBeCloseTo(-from[0], 6);
+    expect(right?.points[0]?.[1]).toBeCloseTo(-from[1], 6);
+    expect(right?.points.at(-1)?.[1]).toBeCloseTo(-to[1], 6);
+  });
+
+  it('is a granny knot, not a reef: its ropes joined into one are two trefoils of the same hand', () => {
+    // standing part to standing part, the joins would cross: its standing parts lie across the knot from each other
+    const together = joinComponents(diagram, [{ component: 'left' }, { component: 'right', reversed: true }]);
+    expect(isPlanar(together)).toBe(false);
+    // each tail to the other standing part, it is the granny knot of the tables: its polynomial is the square of
+    // the trefoil's, t + t³ − t⁴, and is not its own mirror image, as the square knot's is
+    const onward = joinComponents(diagram, [{ component: 'left' }, { component: 'right' }]);
+    expect(isPlanar(onward)).toBe(true);
+    const jones = jonesPolynomial(onward);
+    expect(jones).toEqual({ '2': 1, '4': 2, '5': -2, '6': 1, '7': -2, '8': 1 });
+    const trefoil: Record<number, number> = { 1: 1, 3: 1, 4: -1 };
+    const squared: Record<string, number> = {};
+    for (const [a, x] of Object.entries(trefoil)) {
+      for (const [b, y] of Object.entries(trefoil)) {
+        squared[Number(a) + Number(b)] = (squared[Number(a) + Number(b)] ?? 0) + x * y;
+      }
+    }
+    expect(jones).toEqual(Object.fromEntries(Object.entries(squared).filter(([, value]) => value !== 0)));
+  });
+
+  it('is tied as a reef knot is, but for its second half: round the legs one behind and one in front, and out the other side', () => {
+    const [method] = granny.construction?.methods ?? [];
+    if (!method) throw new Error('the granny knot says how it is tied');
+    expect(checkMethod(granny, method).filter((issue) => issue.level === 'error')).toEqual([]);
+    expect(method.steps.map((step) => step.actor)).toEqual([
+      ['left', 'end'],
+      ['left', 'end'],
+      ['left', 'end'],
+    ]);
+    expect(method.steps.map((step) => step.passes)).toEqual([
+      ['under', 'over'],
+      ['under', 'over'],
+      ['under', 'over'],
+    ]);
+    expect(method.steps.map((step) => step.result.strands['right']?.length)).toEqual([2, 4, 6]);
+  });
+
+  it('is drawn tight by its four ends, and closes on its middle', () => {
+    for (const frame of granny.geometry?.frames ?? []) {
+      expect(checkFrame(granny, frame).filter((issue) => issue.level === 'error')).toEqual([]);
+    }
+    const [tied, tight] = [curvesOf('dressed'), curvesOf('tight')];
+    for (const which of [0, 1]) {
+      const [was, now] = [tied[which]?.points ?? [], tight[which]?.points ?? []];
+      for (const end of [0, -1]) {
+        expect(Math.abs(now.at(end)?.[0] ?? 0)).toBeGreaterThan(Math.abs(was.at(end)?.[0] ?? 0) + 2);
+      }
+    }
+    // each bight, which reached far past the middle of the knot, is drawn up against the other
+    const reach = (curves: typeof tied, which: number): [number, number] => {
+      const all = (curves[which]?.points ?? []).map((point) => point[0]);
+      return [Math.min(...all), Math.max(...all)];
+    };
+    expect(reach(tied, 0)[1]).toBeGreaterThan(4);
+    expect(reach(tight, 0)[1]).toBeLessThan(2);
+    expect(reach(tight, 1)[0]).toBeGreaterThan(-2);
+    expect(granny.geometry?.frames.find((each) => each.id === 'tight')?.realises).toBe('topology');
+  });
+});
+
+describe('the stevedore knot of the library', () => {
+  const knot = read('stevedore/knot.json') as KnotDocument;
+  const diagram = documentDiagram(knot);
+  if (!diagram) throw new Error('the stevedore knot has a diagram');
+  const [rope] = knot.components;
+  if (!rope) throw new Error('it is a rope');
+
+  it('is a figure-eight knot with one more full turn: six crossings, over and under in turn', () => {
+    expect(diagram.crossings).toHaveLength(6);
+    const strand = strandOf(diagram, rope.id);
+    expect(strand.map(([, pass]) => pass[0]).join('')).toBe('ouououououou');
+    // the standing part is crossed four times by the end that goes round it, from the last crossing back to the
+    // first; and then the eye twice, by the end that goes through it
+    expect(strand.map(([crossing]) => crossing)).toEqual(
+      [1, 2, 3, 4, 5, 6, 4, 3, 2, 1, 6, 5].map((n) => strand[n - 1]?.[0]),
+    );
+    expect(checkDocument(knot).filter((issue) => issue.level === 'error')).toEqual([]);
+  });
+
+  it('is the knot 6₁ with its ends joined', () => {
+    expect(knot.topology?.closure).toBe('exterior');
+    // the polynomial of the stevedore knot of the tables; the figure-eight knot's has five terms, and is its own
+    // mirror image
+    expect(jonesPolynomial(closeOpenComponents(diagram))).toEqual({
+      '-2': 1,
+      '-1': -1,
+      '0': 2,
+      '1': -2,
+      '2': 1,
+      '3': -1,
+      '4': 1,
+    });
+  });
+
+  it('is tied with the end: a loop, round the standing part once and a half more, and down through the loop', () => {
+    const [method] = knot.construction?.methods ?? [];
+    if (!method) throw new Error('it says how it is tied');
+    expect(checkMethod(knot, method).filter((issue) => issue.level === 'error')).toEqual([]);
+    expect(method.steps.map((step) => step.passes ?? [step.pass])).toEqual([
+      ['over'],
+      ['under', 'over', 'under'],
+      ['over', 'under'],
+    ]);
+    for (const frame of knot.geometry?.frames ?? []) {
+      expect(checkFrame(knot, frame).filter((issue) => issue.level === 'error')).toEqual([]);
+    }
+    expect(knot.geometry?.frames.at(-1)?.realises).toBe('topology');
+  });
+});
+
 describe('laying out a drawing', () => {
   // a loop: the rope goes round and passes over itself once
   const loop: Layout = {

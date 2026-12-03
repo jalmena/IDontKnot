@@ -15,6 +15,8 @@ import figureEightEntry from '../../../../content/knots/figure-eight/entry.json'
 import figureEight from '../../../../content/knots/figure-eight/knot.json';
 import figureEightLoopEntry from '../../../../content/knots/figure-eight-loop/entry.json';
 import figureEightLoop from '../../../../content/knots/figure-eight-loop/knot.json';
+import grannyKnotEntry from '../../../../content/knots/granny-knot/entry.json';
+import grannyKnot from '../../../../content/knots/granny-knot/knot.json';
 import larksHeadEntry from '../../../../content/knots/larks-head/entry.json';
 import larksHead from '../../../../content/knots/larks-head/knot.json';
 import overhandLoopEntry from '../../../../content/knots/overhand-loop/entry.json';
@@ -27,6 +29,8 @@ import sheetBendEntry from '../../../../content/knots/sheet-bend/entry.json';
 import sheetBend from '../../../../content/knots/sheet-bend/knot.json';
 import singleColumnTieEntry from '../../../../content/knots/single-column-tie/entry.json';
 import singleColumnTie from '../../../../content/knots/single-column-tie/knot.json';
+import stevedoreEntry from '../../../../content/knots/stevedore/entry.json';
+import stevedore from '../../../../content/knots/stevedore/knot.json';
 import timberHitchEntry from '../../../../content/knots/timber-hitch/entry.json';
 import timberHitch from '../../../../content/knots/timber-hitch/knot.json';
 
@@ -79,12 +83,14 @@ export const KNOTS: Readonly<Record<string, LibraryKnot>> = {
   'double-overhand': { document: doubleOverhand as unknown as KnotDocument, entry: doubleOverhandEntry },
   'figure-eight': { document: figureEight as unknown as KnotDocument, entry: figureEightEntry },
   'figure-eight-loop': { document: figureEightLoop as unknown as KnotDocument, entry: figureEightLoopEntry },
+  'granny-knot': { document: grannyKnot as unknown as KnotDocument, entry: grannyKnotEntry },
   'larks-head': { document: larksHead as unknown as KnotDocument, entry: larksHeadEntry },
   overhand: { document: overhand as unknown as KnotDocument, entry: overhandEntry },
   'overhand-loop': { document: overhandLoop as unknown as KnotDocument, entry: overhandLoopEntry },
   'reef-knot': { document: reefKnot as unknown as KnotDocument, entry: reefKnotEntry },
   'sheet-bend': { document: sheetBend as unknown as KnotDocument, entry: sheetBendEntry },
   'single-column-tie': { document: singleColumnTie as unknown as KnotDocument, entry: singleColumnTieEntry },
+  stevedore: { document: stevedore as unknown as KnotDocument, entry: stevedoreEntry },
   'timber-hitch': { document: timberHitch as unknown as KnotDocument, entry: timberHitchEntry },
 };
 
