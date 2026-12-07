@@ -42,6 +42,7 @@ import {
   postFor,
   ringFor,
   roundBundle,
+  strandRadius,
   strandsFor,
   towardsPlate,
   type RopeShape,
@@ -284,10 +285,17 @@ export function KnotPage({ knot }: Props) {
       return { ...curve, points: shape.points, s: shape.s };
     };
     const own = ropesOf(document, curves.map(shaped), material);
-    // the other rope is one rope, doubled: both its strands in one colour of the rope, the next after the knot's
-    const other = otherRope
-      ? ropesOf(document, otherRope, material).map((spec) => ({ ...spec, index: own.length }))
-      : [];
+    // the other rope is one rope, doubled or not: its strands in one colour of the rope, the next after the
+    // knot's, and as thick as they stand
+    const post = fixed[0];
+    const other =
+      otherRope && post
+        ? ropesOf(document, otherRope, material).map((spec) => ({
+            ...spec,
+            radius: strandRadius(post, ropeRadius),
+            index: own.length,
+          }))
+        : [];
     return { ropes: [...own, ...other], bound };
   }, [
     document,
@@ -305,6 +313,7 @@ export function KnotPage({ knot }: Props) {
     bundle,
     ropeRadius,
     otherRope,
+    fixed,
   ]);
   // the rope keeps the margins of the view, and leaves room above it for the names of its parts; as the
   // knot is tightened its ends run out of the view, which closes in on the knot, where it has been moved to

@@ -567,6 +567,42 @@ test('shows the round turn and two half hitches round its post: tied in four ste
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vuelta y dos cotes');
 });
 
+test('shows the Prusik round a rope thicker than its cord: three turns, the bar across them, and three turns back', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('idk.discipline', 'climbing'));
+  await page.goto('/knots/prusik');
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-checked', 'ok');
+  await expect(page.getByTestId('parts').getByRole('button')).toHaveText([
+    'First leg',
+    'First turns',
+    'Bar',
+    'Last turns',
+    'Second leg',
+  ]);
+  await expect(steps(page).getByRole('button')).toHaveCount(4);
+  const canvas = page.getByTestId('rope-canvas');
+  await expect(canvas).toHaveAttribute('data-ropes', '1');
+  await page.getByRole('tab', { name: 'Use' }).click();
+  await expect(page.getByTestId('category')).toHaveText('Hitch');
+  await expect(page.getByTestId('use')).toContainText('grips it when its legs take a load');
+  await expect(page.getByTestId('cautions')).toContainText('The cord must be thinner than the rope');
+  // the rope it is tied round is one rope, not the two strands a lark's head joins a rope to
+  await page.getByRole('button', { name: 'Show the other rope' }).click();
+  await expect(canvas).toHaveAttribute('data-ropes', '2');
+  await expect(canvas).toHaveAttribute('data-objects', '');
+  // without that rope its cord is not knotted: it comes off the end of the rope as a loose loop
+  await page.getByRole('tab', { name: 'Mathematics' }).click();
+  await expect(page.getByTestId('crossings')).toHaveText('26');
+  await expect(page.getByTestId('jones-alone')).toHaveText('1');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('tab', { name: 'The knot' }).click();
+  const tighten = page.getByTestId('tighten');
+  await tighten.click();
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-tightened', '1', { timeout: 30_000 });
+  await expect(canvas).toHaveAttribute('data-ropes', '2');
+});
+
 test('shows the reef knot as two ropes in Nautical, one led round the bight of the other, and draws both tight', async ({
   page,
   viewport,
