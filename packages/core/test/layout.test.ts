@@ -799,6 +799,104 @@ describe('the round turn and two half hitches of the library', () => {
   });
 });
 
+describe('the Prusik of the library', () => {
+  const knot = read('prusik/knot.json') as KnotDocument;
+  const diagram = documentDiagram(knot);
+  if (!diagram) throw new Error('the Prusik has a diagram');
+  const ropeOf = (id: string) => {
+    const frame = knot.geometry?.frames.find((each) => each.id === id);
+    const rope = frame ? framePolylines(knot, frame).find((curve) => curve.id === 'rope') : undefined;
+    if (!rope) throw new Error(`it has its cord in a frame "${id}"`);
+    return rope;
+  };
+  // how far a place is from the middle of the rope the cord is tied round, which lies across the drawing
+  const out = (point: Point3): number => Math.hypot(point[1], point[2]);
+
+  it('is a cord round a rope thicker than itself, its two halves each the other in a mirror', () => {
+    expect(knot.components.map(({ id, kind, radius }) => [id, kind, radius])).toEqual([
+      ['rope', 'rope', 0.3],
+      ['rope-held', 'rigid', 0.5],
+    ]);
+    expect(diagram.crossings).toHaveLength(26);
+    // up in front of the rope and round it three times, under where the bar will lie as it goes up in front
+    // and as it comes down behind; the bar, over all it lies across; and three turns back, each under the bar
+    expect(
+      strandOf(diagram, 'rope')
+        .map(([, pass]) => pass[0])
+        .join(''),
+    ).toBe('ouuu'.repeat(3) + 'o' + 'o'.repeat(12) + 'o' + 'uuuo'.repeat(3));
+    expect(checkDocument(knot).filter((issue) => issue.level === 'error')).toEqual([]);
+    const { points } = ropeOf('dressed');
+    // each place of it has its fellow across the middle of the drawing: on the cord, wherever its points are set
+    points.forEach((point, i) => {
+      if (i % 4 !== 0) return;
+      const fellow = Math.min(
+        ...points.map((other) => Math.hypot(other[0] + point[0], other[1] - point[1], other[2] - point[2])),
+      );
+      expect(fellow).toBeLessThan(0.1);
+    });
+  });
+
+  it('goes round the rope six times, three each side of its two legs, the turns side by side', () => {
+    const { points } = ropeOf('dressed');
+    // where it passes behind the rope, from one side of it to the other
+    const behind: number[] = [];
+    points.forEach((point, i) => {
+      const next = points[i + 1];
+      if (next && point[2] < 0 && point[1] * next[1] <= 0 && point[1] !== next[1])
+        behind.push((point[0] + next[0]) / 2);
+    });
+    behind.sort((a, b) => a - b);
+    expect(behind).toHaveLength(6);
+    // a cord's width and a little more from one to the next, and none between the two legs
+    behind.slice(1).forEach((x, i) => {
+      const gap = x - (behind[i] as number);
+      if (i === 2) expect(gap).toBeGreaterThan(1.2);
+      else expect(gap).toBeCloseTo(0.68, 1);
+    });
+    // its legs hang side by side, and its bar lies along the rope, in front of every turn
+    const [from, to] = [points[0] as Point3, points.at(-1) as Point3];
+    expect(to[0] - from[0]).toBeCloseTo(0.68, 1);
+    expect(from[1]).toBeLessThan(-4);
+    const bar = points.filter(
+      (point) => Math.abs(point[0]) < 1.5 && point[1] > 0.3 && point[2] > 0 && out(point) > 1.3,
+    );
+    expect(bar.length).toBeGreaterThan(8);
+    for (const point of bar) expect(point[1]).toBeCloseTo(0.45, 1);
+  });
+
+  it('is tied with the end of an open cord: three turns, the bar across them, and three turns back under it', () => {
+    const [method] = knot.construction?.methods ?? [];
+    if (!method) throw new Error('it says how it is tied');
+    expect(checkMethod(knot, method).filter((issue) => issue.level === 'error')).toEqual([]);
+    expect(method.steps.map((step) => step.passes)).toEqual([
+      ['over', 'under', 'over', 'under', 'over', 'under', 'over'],
+      ['over', 'over', 'over', 'over', 'over', 'over'],
+      ['over', 'under', 'under', 'under', 'over', 'under', 'under', 'under', 'over', 'under'],
+      ['under', 'under', 'over'],
+    ]);
+  });
+
+  it('is drawn tight by its two legs: its turns close on the rope and on each other', () => {
+    for (const frame of knot.geometry?.frames ?? []) {
+      expect(checkFrame(knot, frame).filter((issue) => issue.level === 'error')).toEqual([]);
+    }
+    const [tied, tight] = [ropeOf('dressed'), ropeOf('tight')];
+    const turns = (points: readonly Point3[]): Point3[] => points.filter((point) => point[1] > -0.3);
+    const reach = (points: readonly Point3[]): number => Math.max(...turns(points).map((point) => Math.abs(point[0])));
+    // as tied, the last turn stands clear of the others, to lie across them; tight, none stands off the rope
+    expect(Math.max(...turns(tied.points).map(out))).toBeGreaterThan(1.3);
+    expect(Math.max(...turns(tight.points).map(out))).toBeLessThan(1);
+    expect(Math.min(...turns(tight.points).map(out))).toBeGreaterThan(0.7);
+    expect(reach(tight.points)).toBeLessThan(reach(tied.points) - 0.4);
+    // and both legs are drawn down, alike
+    for (const end of [0, -1]) {
+      expect(tight.points.at(end)?.[1]).toBeLessThan((tied.points.at(end)?.[1] ?? 0) - 2);
+    }
+    expect(tight.points[0]?.[1]).toBeCloseTo(tight.points.at(-1)?.[1] ?? 0, 1);
+  });
+});
+
 describe('laying out a drawing', () => {
   // a loop: the rope goes round and passes over itself once
   const loop: Layout = {

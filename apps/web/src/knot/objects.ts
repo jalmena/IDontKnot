@@ -107,15 +107,28 @@ export function ringFor(rope: RopeShape, eye: readonly [from: number, to: number
 }
 
 /**
- * The two strands of another rope, standing where a knot's own post stands: the rope a knot is tied to
- * when it joins one rope to the next, as a lark's head does in Shibari. Each runs along the post, side by
- * side across the drawing, from above the knot to a little below it.
+ * How thick each strand of the other rope is, standing where a knot's own post stands. Where the post is wide
+ * enough for two strands of the knot's own rope side by side, it is those: the rope before, doubled, as a lark's
+ * head joins the next rope to it in Shibari. Where it is not, it is one rope as thick as the post: the rope a
+ * thinner cord is tied round, as a Prusik is.
+ */
+export function strandRadius(post: SceneObject, radius: number): number {
+  const thick = post.radius === undefined ? 2 * radius : post.radius * post.scale;
+  return thick >= 1.9 * radius ? radius : thick;
+}
+
+/**
+ * The strands of another rope, standing where a knot's own post stands: the rope a knot is tied to. Two, side
+ * by side across the drawing, from above the knot to a little below it, when it joins one rope to the next, as a
+ * lark's head does in Shibari; or one thicker rope, as long as the post, when a cord is tied round it.
  */
 export function strandsFor(post: SceneObject, radius: number): FrameCurve[] {
   const d = 2 * radius;
   const across = unit([post.axis[1], -post.axis[0], 0]);
-  const [above, below] = [6 * d, 2.5 * d];
-  return [1, -1].map((side, k) => {
+  const one = strandRadius(post, radius) !== radius;
+  const half = ((post.length ?? 8.5) * post.scale) / 2;
+  const [above, below] = one ? [half, half] : [6 * d, 2.5 * d];
+  return (one ? [0] : [1, -1]).map((side, k) => {
     const offset: Point3 = [across[0] * side * 1.04 * radius, across[1] * side * 1.04 * radius, 0];
     const at = (t: number): Point3 => [
       post.at[0] + offset[0] + post.axis[0] * t,

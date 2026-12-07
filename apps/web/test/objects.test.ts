@@ -9,9 +9,11 @@ import {
   plateFor,
   postFor,
   roundBundle,
+  strandRadius,
+  strandsFor,
   towardsPlate,
 } from '../src/knot/objects.ts';
-import { fitOf } from '../src/knot/shape.ts';
+import { fitOf, thingsOf } from '../src/knot/shape.ts';
 import { PLATE_HOLE, POST_RADIUS } from '../src/viewer/things.ts';
 
 const shapeOf = (id: string) => {
@@ -185,4 +187,40 @@ it('leads each rope of a binding on round its bundle, without stretching what is
     expect(round.before).toBeGreaterThan(2 * thick);
     expect((round.s.at(-1) ?? 0) - round.before).toBeLessThan(1.005 * ((rope.s.at(-1) ?? 0) - round.cut));
   }
+});
+
+it('stands the other rope where a knot is tied round one: two strands of its own rope, or one rope thicker than its cord', () => {
+  const postOf = (id: string) => {
+    const { document } = KNOTS[id]!;
+    const [post] = thingsOf(document, framePolylines(document, document.geometry?.frames[0] as Frame));
+    if (!post) throw new Error(`${id} is tied round a thing`);
+    return { post, radius: document.components[0]?.radius ?? 0.5 };
+  };
+  // a lark's head joins a rope to the two strands of the one before: each as thick as its own rope, side by side
+  const larks = postOf('larks-head');
+  expect(strandRadius(larks.post, larks.radius)).toBe(larks.radius);
+  const pair = strandsFor(larks.post, larks.radius);
+  expect(pair).toHaveLength(2);
+  const [one, other] = [pair[0]?.points[0] as Point3, pair[1]?.points[0] as Point3];
+  expect(between(one, other)).toBeCloseTo(2 * 1.04 * larks.radius, 6);
+  // a Prusik is tied with a cord round one rope, thicker than the cord: as thick as the knot was laid round
+  const prusik = postOf('prusik');
+  expect(prusik.radius).toBe(0.3);
+  expect(strandRadius(prusik.post, prusik.radius)).toBeCloseTo(0.5, 6);
+  expect(strandRadius(prusik.post, prusik.radius)).toBeGreaterThan(1.5 * prusik.radius);
+  const single = strandsFor(prusik.post, prusik.radius);
+  expect(single).toHaveLength(1);
+  // it lies along the middle of the turns, and runs on well past them at both sides
+  const { document } = KNOTS['prusik']!;
+  const [cord] = framePolylines(document, document.geometry?.frames[0] as Frame);
+  const [from, to] = [single[0]?.points[0] as Point3, single[0]?.points.at(-1) as Point3];
+  expect(Math.abs(from[1])).toBeLessThan(1e-6);
+  expect(Math.abs(to[1])).toBeLessThan(1e-6);
+  const reach = Math.max(...(cord?.points ?? []).map((point) => Math.abs(point[0])));
+  expect(Math.min(Math.abs(from[0]), Math.abs(to[0]))).toBeGreaterThan(reach + 1);
+  // and the cord goes round it clear of it, and near: no turn passes into the rope, and none stands off it
+  const turns = (cord?.points ?? []).filter((point) => point[1] > -0.2);
+  const away = turns.map((point) => Math.hypot(point[1], point[2]));
+  expect(Math.min(...away)).toBeGreaterThan(0.5 + prusik.radius);
+  expect(Math.min(...away)).toBeLessThan(0.5 + prusik.radius + 0.1);
 });

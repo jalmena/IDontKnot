@@ -1,0 +1,75 @@
+{
+  "format": "idk-entry",
+  "formatVersion": "0.1.0",
+  "knot": "prusik",
+  "names": {
+    "en": "Prusik",
+    "es": "Prusik"
+  },
+  "category": "hitch",
+  "uses": {
+    "climbing": {
+      "object": "rope",
+      "text": {
+        "en": "A loop of thinner cord round a rope: it slides along the rope when it is pushed by its turns, and grips it when its legs take a load, either way. To climb a rope, to back up an abseil, and to hold a load while a system is changed.",
+        "es": "Un anillo de cordino más fino alrededor de una cuerda: se desliza por la cuerda cuando se empuja por sus vueltas, y la muerde cuando sus ramales reciben carga, en los dos sentidos. Para subir por una cuerda, asegurar un rápel y sujetar una carga mientras se cambia un montaje."
+      }
+    }
+  },
+  "afterLoad": {
+    "en": "After a heavy load it grips hard, and its turns must be worked loose before it slides again.",
+    "es": "Tras soportar mucha carga muerde con fuerza, y hay que aflojar sus vueltas para que vuelva a deslizar."
+  },
+  "cautions": {
+    "en": "The cord must be thinner than the rope, about two thirds of it: the same thickness does not grip. Lay the turns side by side, none riding on another, and keep the knot that closes the cord out of them. It slips on an icy or wet rope: test it before trusting it.",
+    "es": "El cordino debe ser más fino que la cuerda, unos dos tercios: del mismo grosor no muerde. Coloca las vueltas una junto a otra, sin montarse, y deja fuera de ellas el nudo que cierra el cordino. Resbala en cuerda helada o mojada: pruébalo antes de fiarte."
+  },
+  "parts": {
+    "first-leg": {
+      "en": "First leg",
+      "es": "Primer ramal"
+    },
+    "first-turns": {
+      "en": "Turns",
+      "es": "Vueltas"
+    },
+    "bar": {
+      "en": "Bar",
+      "es": "Puente"
+    },
+    "last-turns": {
+      "en": "More turns",
+      "es": "Más vueltas"
+    },
+    "second-leg": {
+      "en": "Second leg",
+      "es": "Segundo ramal"
+    }
+  },
+  "methods": {
+    "with-the-end": {
+      "name": {
+        "en": "With the end of an open cord",
+        "es": "Con el chicote de un cordino abierto"
+      },
+      "steps": {
+        "first-turns": {
+          "en": "Lead the end up in front of the rope and round it three times, each turn outside the last.",
+          "es": "Sube el chicote por delante de la cuerda y dale tres vueltas, cada una por fuera de la anterior."
+        },
+        "across": {
+          "en": "Bring it back across the front, along the rope, over all the turns and the leg: the bar.",
+          "es": "Tráelo de vuelta por delante, a lo largo de la cuerda, por encima de todas las vueltas y del ramal: el puente."
+        },
+        "turns-back": {
+          "en": "Round the rope three times more on the other side, working back in, each turn under the bar.",
+          "es": "Dale otras tres vueltas a la cuerda por el otro lado, volviendo hacia dentro, cada una por debajo del puente."
+        },
+        "out-under": {
+          "en": "Bring it out under the bar, beside the first leg. The two legs are then joined into a loop, with a double fisherman's bend.",
+          "es": "Sácalo por debajo del puente, junto al primer ramal. Los dos ramales se unen después en un anillo, con un pescador doble."
+        }
+      }
+    }
+  }
+}

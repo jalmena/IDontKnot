@@ -25,6 +25,8 @@ import overhandLoopEntry from '../../../../content/knots/overhand-loop/entry.jso
 import overhandLoop from '../../../../content/knots/overhand-loop/knot.json';
 import overhandEntry from '../../../../content/knots/overhand/entry.json';
 import overhand from '../../../../content/knots/overhand/knot.json';
+import prusikEntry from '../../../../content/knots/prusik/entry.json';
+import prusik from '../../../../content/knots/prusik/knot.json';
 import reefKnotEntry from '../../../../content/knots/reef-knot/entry.json';
 import reefKnot from '../../../../content/knots/reef-knot/knot.json';
 import sheetBendEntry from '../../../../content/knots/sheet-bend/entry.json';
@@ -92,6 +94,7 @@ export const KNOTS: Readonly<Record<string, LibraryKnot>> = {
   'larks-head': { document: larksHead as unknown as KnotDocument, entry: larksHeadEntry },
   overhand: { document: overhand as unknown as KnotDocument, entry: overhandEntry },
   'overhand-loop': { document: overhandLoop as unknown as KnotDocument, entry: overhandLoopEntry },
+  prusik: { document: prusik as unknown as KnotDocument, entry: prusikEntry },
   'reef-knot': { document: reefKnot as unknown as KnotDocument, entry: reefKnotEntry },
   'round-turn-two-half-hitches': { document: roundTurn as unknown as KnotDocument, entry: roundTurnEntry },
   'sheet-bend': { document: sheetBend as unknown as KnotDocument, entry: sheetBendEntry },
