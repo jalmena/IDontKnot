@@ -575,9 +575,9 @@ test('shows the Prusik round a rope thicker than its cord: three turns, the bar 
   await expect(page.getByTestId('panel')).toHaveAttribute('data-checked', 'ok');
   await expect(page.getByTestId('parts').getByRole('button')).toHaveText([
     'First leg',
-    'First turns',
+    'Turns',
     'Bar',
-    'Last turns',
+    'More turns',
     'Second leg',
   ]);
   await expect(steps(page).getByRole('button')).toHaveCount(4);

@@ -30,16 +30,16 @@
       "es": "Primer ramal"
     },
     "first-turns": {
-      "en": "First turns",
-      "es": "Primeras vueltas"
+      "en": "Turns",
+      "es": "Vueltas"
     },
     "bar": {
       "en": "Bar",
       "es": "Puente"
     },
     "last-turns": {
-      "en": "Last turns",
-      "es": "Últimas vueltas"
+      "en": "More turns",
+      "es": "Más vueltas"
     },
     "second-leg": {
       "en": "Second leg",
