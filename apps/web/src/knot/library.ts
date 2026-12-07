@@ -9,6 +9,8 @@ import carrickBendEntry from '../../../../content/knots/carrick-bend/entry.json'
 import carrickBend from '../../../../content/knots/carrick-bend/knot.json';
 import cloveHitchEntry from '../../../../content/knots/clove-hitch/entry.json';
 import cloveHitch from '../../../../content/knots/clove-hitch/knot.json';
+import doubleFishermansEntry from '../../../../content/knots/double-fishermans-bend/entry.json';
+import doubleFishermans from '../../../../content/knots/double-fishermans-bend/knot.json';
 import doubleOverhandEntry from '../../../../content/knots/double-overhand/entry.json';
 import doubleOverhand from '../../../../content/knots/double-overhand/knot.json';
 import figureEightEntry from '../../../../content/knots/figure-eight/entry.json';
@@ -82,6 +84,7 @@ export const KNOTS: Readonly<Record<string, LibraryKnot>> = {
   bowline: { document: bowline as unknown as KnotDocument, entry: bowlineEntry },
   'carrick-bend': { document: carrickBend as unknown as KnotDocument, entry: carrickBendEntry },
   'clove-hitch': { document: cloveHitch as unknown as KnotDocument, entry: cloveHitchEntry },
+  'double-fishermans-bend': { document: doubleFishermans as unknown as KnotDocument, entry: doubleFishermansEntry },
   'double-overhand': { document: doubleOverhand as unknown as KnotDocument, entry: doubleOverhandEntry },
   'figure-eight': { document: figureEight as unknown as KnotDocument, entry: figureEightEntry },
   'figure-eight-loop': { document: figureEightLoop as unknown as KnotDocument, entry: figureEightLoopEntry },

@@ -651,6 +651,74 @@ describe('the stevedore knot of the library', () => {
   });
 });
 
+describe("the double fisherman's bend of the library", () => {
+  const { document: bend, diagram, curvesOf, passes } = twoRopes('double-fishermans-bend');
+  // how far a place is from the line the two ropes run along, side by side
+  const out = (point: Point3): number => Math.hypot(point[1], point[2] - 0.3);
+  // the turns of a rope, and its end where it leans away: all of it that is not beside the other rope
+  const turnsOf = (points: readonly Point3[]): Point3[] => points.filter((point) => out(point) > 1.2);
+
+  it('is two ropes side by side, each with two turns round both and its end back inside them', () => {
+    expect(bend.components.map(({ id, kind, closed }) => [id, kind, closed])).toEqual([
+      ['left', 'rope', false],
+      ['right', 'rope', false],
+    ]);
+    expect(diagram.crossings).toHaveLength(26);
+    // each rope: through the turns of the other, under and over twice; through where its own will be; round
+    // both, over them in front and under them behind, twice; and back inside its turns
+    expect(passes('left')).toBe('uououououooouuuooouuuoouou');
+    expect(passes('right')).toBe(passes('left'));
+    expect(checkDocument(bend).filter((issue) => issue.level === 'error')).toEqual([]);
+    // the right rope is the left one turned half round in the drawing: both knots are made the same way
+    const [left, right] = curvesOf('dressed');
+    (left?.points ?? []).forEach((point, i) => {
+      expect(right?.points[i]?.[0]).toBeCloseTo(-point[0], 6);
+      expect(right?.points[i]?.[1]).toBeCloseTo(-point[1], 6);
+      expect(right?.points[i]?.[2]).toBeCloseTo(point[2], 6);
+    });
+  });
+
+  it('is tied with the end of one rope: through the knot of the other, round both twice, and back through its turns', () => {
+    const [method] = bend.construction?.methods ?? [];
+    if (!method) throw new Error('the bend says how it is tied');
+    expect(checkMethod(bend, method).filter((issue) => issue.level === 'error')).toEqual([]);
+    expect(method.steps.map((step) => step.actor)).toEqual(method.steps.map(() => ['left', 'end']));
+    expect(method.steps.map((step) => step.passes)).toEqual([
+      ['under', 'over', 'under', 'over'],
+      ['over', 'over', 'under', 'under'],
+      ['over', 'over', 'under', 'under'],
+      ['over', 'over', 'under', 'over', 'under'],
+    ]);
+    // the other rope lies with its knot made from the beginning: every crossing of its own, and those the end
+    // has made with it so far
+    expect(method.steps.map((step) => step.result.strands['right']?.length)).toEqual([22, 24, 26, 26]);
+  });
+
+  it('is drawn tight by its four ends, its two knots up against each other and its ends clear of the ropes', () => {
+    for (const frame of bend.geometry?.frames ?? []) {
+      expect(checkFrame(bend, frame).filter((issue) => issue.level === 'error')).toEqual([]);
+    }
+    const [tied, tight] = [curvesOf('dressed'), curvesOf('tight')];
+    const apart = (curves: typeof tied): number => {
+      const [one, other] = [turnsOf(curves[0]?.points ?? []), turnsOf(curves[1]?.points ?? [])];
+      return Math.min(
+        ...one.map((point) => Math.min(...other.map((each) => Math.hypot(...point.map((x, c) => x - each[c]!))))),
+      );
+    };
+    // tied, the two knots are well apart along the ropes; tight, they bear on each other
+    expect(apart(tied)).toBeGreaterThan(6);
+    expect(apart(tight)).toBeLessThan(1.3);
+    for (const which of [0, 1]) {
+      const [was, now] = [tied[which]?.points ?? [], tight[which]?.points ?? []];
+      // each standing part is drawn out, and each end is left longer, not drawn into its knot: it leans away
+      // from the other rope, and is held by its own knot alone
+      expect(Math.abs(now[0]?.[0] ?? 0)).toBeGreaterThan(Math.abs(was[0]?.[0] ?? 0) + 5);
+      expect(out(now.at(-1) as Point3)).toBeGreaterThan(1.5);
+      expect(out(now.at(-1) as Point3)).toBeGreaterThan(out(was.at(-1) as Point3) + 1);
+    }
+  });
+});
+
 describe('the round turn and two half hitches of the library', () => {
   const knot = read('round-turn-two-half-hitches/knot.json') as KnotDocument;
   const diagram = documentDiagram(knot);

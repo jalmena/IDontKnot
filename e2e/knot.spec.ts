@@ -741,6 +741,40 @@ test('shows the stevedore knot: a figure-eight knot with one more full turn, the
   );
 });
 
+test("shows the double fisherman's bend: one rope lying with its knot made, the end of the other led through it and round both", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('idk.discipline', 'climbing'));
+  await page.goto('/knots/double-fishermans-bend');
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-checked', 'ok');
+  await expect(page.getByTestId('rope-canvas')).toHaveAttribute('data-ropes', '2');
+  await expect(page.getByTestId('parts').getByRole('button')).toHaveText([
+    'Left standing part',
+    'Left knot',
+    'Left tail',
+    'Right standing part',
+    'Right knot',
+    'Right tail',
+  ]);
+  await expect(steps(page).getByRole('button')).toHaveCount(4);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const tighten = page.getByTestId('tighten');
+  await tighten.click();
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-tightened', '1', { timeout: 30_000 });
+  await tighten.click();
+  await page.getByRole('tab', { name: 'Use' }).click();
+  await expect(page.getByTestId('category')).toHaveText('Bend');
+  await expect(page.getByTestId('use')).toContainText('the loop of a Prusik');
+  await expect(page.getByTestId('cautions')).toContainText('Make both knots the same way');
+  // it has more crossings than its polynomial can be computed for: it is left out, and the page still opens
+  await page.getByRole('tab', { name: 'Mathematics' }).click();
+  await expect(page.getByTestId('crossings')).toHaveText('26');
+  await expect(page.getByTestId('jones-together')).toHaveCount(0);
+  await expect(page.getByTestId('jones-onward')).toHaveCount(0);
+  await page.getByLabel(/Language|Idioma/).selectOption('es');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pescador doble');
+});
+
 test('shows the overhand loop in Shibari: an overhand knot of the doubled rope, tied with its bight, its eye kept', async ({
   page,
 }) => {
