@@ -1,0 +1,78 @@
+{
+  "format": "idk-entry",
+  "formatVersion": "0.1.0",
+  "knot": "double-fishermans-bend",
+  "names": {
+    "en": "Double fisherman's bend",
+    "es": "Pescador doble"
+  },
+  "category": "bend",
+  "uses": {
+    "climbing": {
+      "text": {
+        "en": "To join two ropes for a long abseil, and to close a length of cord into a loop, as the loop of a Prusik is. Each rope makes a double overhand knot round the other, and the two knots are drawn up against each other.",
+        "es": "Para unir dos cuerdas en un rápel largo, y para cerrar un cordino en un anillo, como el de un Prusik. Cada cuerda hace un nudo simple doble alrededor de la otra, y los dos nudos se juntan uno contra otro."
+      }
+    }
+  },
+  "afterLoad": {
+    "en": "After a heavy load it jams hard: it may have to be cut.",
+    "es": "Tras soportar mucha carga se azoca del todo: puede que haya que cortarlo."
+  },
+  "cautions": {
+    "en": "Make both knots the same way. Seen from one side the bend then shows two crosses, and from the other four strands side by side; if either side shows a cross and two strands, one knot is the wrong way round. Leave each end ten diameters long.",
+    "es": "Haz los dos nudos en el mismo sentido. Visto por un lado se ven entonces dos cruces, y por el otro cuatro cabos en paralelo; si en algún lado se ve una cruz y dos cabos, uno de los nudos está al revés. Deja cada chicote con diez diámetros de largo."
+  },
+  "parts": {
+    "left-standing-part": {
+      "en": "Left standing part",
+      "es": "Firme izquierdo"
+    },
+    "left-knot": {
+      "en": "Left knot",
+      "es": "Nudo izquierdo"
+    },
+    "left-tail": {
+      "en": "Left tail",
+      "es": "Chicote izquierdo"
+    },
+    "right-standing-part": {
+      "en": "Right standing part",
+      "es": "Firme derecho"
+    },
+    "right-knot": {
+      "en": "Right knot",
+      "es": "Nudo derecho"
+    },
+    "right-tail": {
+      "en": "Right tail",
+      "es": "Chicote derecho"
+    }
+  },
+  "methods": {
+    "through-a-knot": {
+      "name": {
+        "en": "Through a knot",
+        "es": "Por dentro de un nudo"
+      },
+      "steps": {
+        "through-knot": {
+          "en": "One rope lies with its double overhand knot made, and loose. Lead the end of the other through that knot, beside the standing part of the first.",
+          "es": "Una cuerda está quieta con su nudo simple doble ya hecho, y flojo. Mete el chicote de la otra por dentro de ese nudo, junto al firme de la primera."
+        },
+        "first-turn": {
+          "en": "Lay it on beside the first rope, bend it back, and take it round both ropes: over them, and under them.",
+          "es": "Llévalo junto a la primera cuerda, dóblalo hacia atrás y rodea con él las dos cuerdas: por encima y por debajo."
+        },
+        "second-turn": {
+          "en": "Take it round both again, beside the first turn, working back towards its own standing part.",
+          "es": "Rodéalas otra vez, junto a la primera vuelta, volviendo hacia su propio firme."
+        },
+        "back-through": {
+          "en": "Bring it to the front and pass it back through both turns, in front of the two ropes, and out.",
+          "es": "Tráelo por delante y mételo de vuelta por dentro de las dos vueltas, por delante de las dos cuerdas, y sácalo."
+        }
+      }
+    }
+  }
+}
