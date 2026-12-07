@@ -27,6 +27,8 @@ import reefKnotEntry from '../../../../content/knots/reef-knot/entry.json';
 import reefKnot from '../../../../content/knots/reef-knot/knot.json';
 import sheetBendEntry from '../../../../content/knots/sheet-bend/entry.json';
 import sheetBend from '../../../../content/knots/sheet-bend/knot.json';
+import roundTurnEntry from '../../../../content/knots/round-turn-two-half-hitches/entry.json';
+import roundTurn from '../../../../content/knots/round-turn-two-half-hitches/knot.json';
 import singleColumnTieEntry from '../../../../content/knots/single-column-tie/entry.json';
 import singleColumnTie from '../../../../content/knots/single-column-tie/knot.json';
 import stevedoreEntry from '../../../../content/knots/stevedore/entry.json';
@@ -88,6 +90,7 @@ export const KNOTS: Readonly<Record<string, LibraryKnot>> = {
   overhand: { document: overhand as unknown as KnotDocument, entry: overhandEntry },
   'overhand-loop': { document: overhandLoop as unknown as KnotDocument, entry: overhandLoopEntry },
   'reef-knot': { document: reefKnot as unknown as KnotDocument, entry: reefKnotEntry },
+  'round-turn-two-half-hitches': { document: roundTurn as unknown as KnotDocument, entry: roundTurnEntry },
   'sheet-bend': { document: sheetBend as unknown as KnotDocument, entry: sheetBendEntry },
   'single-column-tie': { document: singleColumnTie as unknown as KnotDocument, entry: singleColumnTieEntry },
   stevedore: { document: stevedore as unknown as KnotDocument, entry: stevedoreEntry },

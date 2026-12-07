@@ -1,0 +1,78 @@
+{
+  "format": "idk-entry",
+  "formatVersion": "0.1.0",
+  "knot": "round-turn-two-half-hitches",
+  "names": {
+    "en": "Round turn and two half hitches",
+    "es": "Vuelta y dos cotes"
+  },
+  "category": "hitch",
+  "uses": {
+    "nautical": {
+      "object": "post",
+      "text": {
+        "en": "To make a line fast to a post, a ring or a rail, as a boat is moored: the turns round the post take the strain, and the two half hitches only hold the end. It can be tied and cast off with the line under load.",
+        "es": "Para amarrar un cabo a un poste, una argolla o una barandilla, como se amarra un barco: las vueltas alrededor del poste aguantan la carga, y los dos cotes solo sujetan el chicote. Se puede hacer y soltar con el cabo en tensión."
+      }
+    },
+    "pioneering": {
+      "object": "post",
+      "text": {
+        "en": "To make a rope fast to a pole, a stake or a tree, as a guy line is: it holds when the load comes and goes, where a clove hitch works loose.",
+        "es": "Para amarrar una cuerda a un palo, una estaca o un árbol, como un viento: aguanta cuando la carga va y viene, donde un ballestrinque se afloja."
+      }
+    }
+  },
+  "afterLoad": {
+    "en": "It does not jam: after a load it unties easily.",
+    "es": "No se azoca: después de soportar carga se deshace con facilidad."
+  },
+  "cautions": {
+    "en": "Make both half hitches the same way: they then lie as a clove hitch on the standing part. Made opposite ways they hold less. For a heavy strain, take more turns round the post.",
+    "es": "Haz los dos cotes en el mismo sentido: así quedan como un ballestrinque sobre el firme. Hechos en sentidos contrarios aguantan menos. Para mucha carga, da más vueltas al poste."
+  },
+  "parts": {
+    "standing-part": {
+      "en": "Standing part",
+      "es": "Firme"
+    },
+    "round-turn": {
+      "en": "Round turn",
+      "es": "Vuelta redonda"
+    },
+    "half-hitches": {
+      "en": "Two half hitches",
+      "es": "Dos cotes"
+    },
+    "tail": {
+      "en": "Tail",
+      "es": "Chicote"
+    }
+  },
+  "methods": {
+    "with-the-end": {
+      "name": {
+        "en": "With the end",
+        "es": "Con el chicote"
+      },
+      "steps": {
+        "round-post": {
+          "en": "Lead the end round behind the post and back across its front.",
+          "es": "Pasa el chicote por detrás del poste y tráelo por delante."
+        },
+        "round-again": {
+          "en": "Take it round the post once more: the two turns take the strain.",
+          "es": "Rodea el poste una vez más: las dos vueltas aguantan la carga."
+        },
+        "first-half-hitch": {
+          "en": "Make a half hitch round the standing part: over it, round behind it, and out through the loop it has just made, over its own lead.",
+          "es": "Haz un cote alrededor del firme: por encima, por detrás, y sácalo por el hueco que acaba de formar, por encima de sí mismo."
+        },
+        "second-half-hitch": {
+          "en": "Make another the same way, further from the post: over the standing part, round behind it, and out under itself.",
+          "es": "Haz otro igual, más lejos del poste: por encima del firme, por detrás, y sácalo por debajo de sí mismo."
+        }
+      }
+    }
+  }
+}

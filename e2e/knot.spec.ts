@@ -529,6 +529,44 @@ test('shows the timber hitch round its post in Pioneering when asked, and draws 
   await expect(canvas).toHaveAttribute('data-objects', 'post');
 });
 
+test('shows the round turn and two half hitches round its post: tied in four steps, drawn tight by its standing part', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('idk.discipline', 'nautical'));
+  await page.goto('/knots/round-turn-two-half-hitches');
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-checked', 'ok');
+  await expect(page.getByTestId('parts').getByRole('button')).toHaveText([
+    'Standing part',
+    'Round turn',
+    'Two half hitches',
+    'Tail',
+  ]);
+  await expect(steps(page).getByRole('button')).toHaveCount(4);
+  const canvas = page.getByTestId('rope-canvas');
+  await expect(canvas).toHaveAttribute('data-objects', '');
+  await page.getByRole('tab', { name: 'Use' }).click();
+  await expect(page.getByTestId('category')).toHaveText('Hitch');
+  await expect(page.getByTestId('use')).toContainText('the turns round the post take the strain');
+  await expect(page.getByTestId('cautions')).toContainText('a clove hitch on the standing part');
+  await page.getByRole('button', { name: 'Show the post' }).click();
+  await expect(canvas).toHaveAttribute('data-objects', 'post');
+  // without its post the rope is still knotted: its two hitches leave an overhand knot round the standing part
+  await page.getByRole('tab', { name: 'Mathematics' }).click();
+  await expect(page.getByTestId('crossings')).toHaveText('10');
+  await expect(page.getByTestId('jones-alone')).toHaveAttribute('aria-label', '−t^(-4) + t^(-3) + t^(-1)');
+  // drawn tight, it stays round its post
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('tab', { name: 'The knot' }).click();
+  const tighten = page.getByTestId('tighten');
+  await tighten.click();
+  await expect(page.getByTestId('panel')).toHaveAttribute('data-tightened', '1', { timeout: 30_000 });
+  await expect(canvas).toHaveAttribute('data-objects', 'post');
+  await tighten.click();
+  // in Spanish its name is short enough to stand beside the choice of rope
+  await page.getByLabel(/Language|Idioma/).selectOption('es');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vuelta y dos cotes');
+});
+
 test('shows the reef knot as two ropes in Nautical, one led round the bight of the other, and draws both tight', async ({
   page,
   viewport,
