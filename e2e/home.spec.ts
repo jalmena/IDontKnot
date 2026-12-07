@@ -67,6 +67,7 @@ test('leads from a discipline to its knots by category, in its rope, and keeps i
     'Carrick bend',
     'Sheet bend',
     'Clove hitch',
+    'Round turn and two half hitches',
     'Reef knot',
   ]);
   // the discipline is at the top right of the page, to change it
